@@ -87,23 +87,72 @@ export type GroupLessonSeries = {
   lessons: Lesson[]
 }
 
+function lessonSeriesId(lesson: Lesson): string | undefined {
+  return lesson.kind === 'group' ? lesson.groupSeriesId : lesson.individualSeriesId
+}
+
+function sameLessonType(a: Lesson, b: Lesson): boolean {
+  return a.teacherId === b.teacherId && a.kind === b.kind
+}
+
+function sameLessonRoster(a: Lesson, b: Lesson): boolean {
+  return a.participants.length === b.participants.length
+    && a.participants.every(({ studentId }) => b.participants.some((participant) => participant.studentId === studentId))
+}
+
+export function getSeparateLessonWeekdays(lesson: Lesson, lessons: Lesson[]): Lesson[] {
+  const seriesSizes = new Map<string, number>()
+  for (const item of lessons) {
+    const id = lessonSeriesId(item)
+    if (id && sameLessonType(lesson, item)) seriesSizes.set(id, (seriesSizes.get(id) ?? 0) + 1)
+  }
+  return lessons.filter((candidate) => {
+    const id = lessonSeriesId(candidate)
+    return candidate.weekday !== lesson.weekday && sameLessonType(lesson, candidate)
+      && candidate.label.trim() === lesson.label.trim() && sameLessonRoster(lesson, candidate)
+      && (!id || seriesSizes.get(id) === 1)
+  })
+}
+
 export function getLessonWeekdays(lesson: Lesson, lessons: Lesson[]): Lesson[] {
+  const id = lessonSeriesId(lesson)
   const related = lessons.filter((candidate) => {
-    if (candidate.teacherId !== lesson.teacherId || candidate.kind !== lesson.kind) return false
-    if (lesson.kind === 'group') {
-      return (candidate.groupSeriesId ?? candidate.id) === (lesson.groupSeriesId ?? lesson.id)
-    }
-    const studentId = lesson.participants[0]?.studentId
-    if (!studentId || candidate.participants[0]?.studentId !== studentId) return false
-    if (lesson.individualSeriesId || candidate.individualSeriesId) {
-      return lesson.individualSeriesId === candidate.individualSeriesId
-    }
+    if (!sameLessonType(lesson, candidate)) return false
+    const candidateId = lessonSeriesId(candidate)
+    if (id || candidateId) return id === candidateId
+    if (lesson.kind === 'group') return candidate.id === lesson.id
     // Older multi-day registrations assigned the same creation timestamp to each day.
-    return Boolean(lesson.createdAt) && candidate.createdAt === lesson.createdAt && candidate.label === lesson.label
+    return Boolean(lesson.createdAt) && candidate.createdAt === lesson.createdAt
+      && candidate.label === lesson.label && sameLessonRoster(lesson, candidate)
   })
   const byDay = new Map<Weekday, Lesson>([[lesson.weekday, lesson]])
   for (const candidate of related) {
     if (!byDay.has(candidate.weekday)) byDay.set(candidate.weekday, candidate)
+  }
+
+  const exactMatch = (a: Lesson, b: Lesson) => sameLessonType(a, b) && sameLessonRoster(a, b)
+    && a.label.trim() === b.label.trim() && a.startMinute === b.startMinute && a.endMinute === b.endMinute
+  const standaloneDays = getSeparateLessonWeekdays(lesson, lessons)
+  const matchingSeries = new Set(lessons.filter((candidate) => exactMatch(lesson, candidate))
+    .map(lessonSeriesId).filter((candidateId): candidateId is string => Boolean(candidateId)
+      && lessons.filter((candidate) => sameLessonType(lesson, candidate) && lessonSeriesId(candidate) === candidateId).length > 1))
+  if (byDay.size === 1 && matchingSeries.size === 1) {
+    const [matchingId] = matchingSeries
+    const series = lessons.filter((candidate) => sameLessonType(lesson, candidate) && lessonSeriesId(candidate) === matchingId)
+    if (!series.some((candidate) => candidate.weekday === lesson.weekday)) {
+      for (const candidate of series) {
+        if (!byDay.has(candidate.weekday)) byDay.set(candidate.weekday, candidate)
+      }
+    }
+  }
+  if (matchingSeries.size < 2) {
+    const linkedDays = [...byDay.values()]
+    const matchingDays = standaloneDays.filter((candidate) => linkedDays.some((item) => exactMatch(item, candidate)))
+    for (const candidate of matchingDays) {
+      if (!byDay.has(candidate.weekday) && matchingDays.filter((item) => item.weekday === candidate.weekday).length === 1) {
+        byDay.set(candidate.weekday, candidate)
+      }
+    }
   }
   return [...byDay.values()].sort((a, b) => a.weekday - b.weekday)
 }

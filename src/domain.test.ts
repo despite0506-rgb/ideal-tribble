@@ -16,6 +16,7 @@ import {
   gradeGroupSortValue,
   groupLessonsBySeries,
   getLessonWeekdays,
+  getSeparateLessonWeekdays,
   applyLessonEdits,
   layoutLessons,
   lessonOccurrenceDates,
@@ -355,7 +356,7 @@ describe('요일별 수업 수정', () => {
   it('기존 그룹 수업을 어느 요일에서 열어도 각 요일의 시간과 함께 불러온다', () => {
     const tuesday = { ...lesson('tue', ['a', 'b'], 630, 750, 2), groupSeriesId: 'group-a' }
     const thursday = { ...lesson('thu', ['a', 'b'], 640, 760, 4), groupSeriesId: 'group-a' }
-    const unrelated = lesson('other', ['a', 'b'], 630, 750, 3)
+    const unrelated = { ...lesson('other', ['a', 'b'], 630, 750, 3), teacherId: 'teacher-2' as const }
     const lessons = [thursday, unrelated, tuesday]
     expect(getLessonWeekdays(tuesday, lessons)).toEqual([tuesday, thursday])
     expect(getLessonWeekdays(thursday, lessons)).toEqual([tuesday, thursday])
@@ -364,8 +365,26 @@ describe('요일별 수업 수정', () => {
   it('기존 개인 수업은 같이 등록한 요일을 찾고 별도 등록한 수업은 유지한다', () => {
     const tuesday = lesson('tue', ['a'], 630, 750, 2)
     const thursday = lesson('thu', ['a'], 630, 750, 4)
-    const separate = { ...lesson('fri', ['a'], 630, 750, 5), individualSeriesId: 'separate' }
+    const separate = { ...lesson('fri', ['a'], 900, 960, 5), individualSeriesId: 'separate' }
     expect(getLessonWeekdays(tuesday, [separate, thursday, tuesday])).toEqual([tuesday, thursday])
+  })
+
+  it('따로 등록한 금요일 수업도 같은 수업이면 어느 요일에서 열든 함께 표시한다', () => {
+    const tuesday = { ...lesson('tue', ['a', 'b'], 630, 750, 2), groupSeriesId: 'group-a' }
+    const thursday = { ...lesson('thu', ['a', 'b'], 640, 760, 4), groupSeriesId: 'group-a' }
+    const friday = { ...lesson('fri', ['b', 'a'], 630, 750, 5), groupSeriesId: 'group-b', createdAt: '2026-02-01T00:00:00Z' }
+    const other = { ...lesson('fri-other', ['a', 'c'], 630, 750, 5), groupSeriesId: 'group-c' }
+    const lessons = [friday, thursday, other, tuesday]
+    for (const day of [tuesday, thursday, friday]) {
+      expect(getLessonWeekdays(day, lessons)).toEqual([tuesday, thursday, friday])
+    }
+  })
+
+  it('시간이 다른 금요일 수업은 기존 수업을 연결할 후보로 남긴다', () => {
+    const tuesday = { ...lesson('tue', ['a'], 630, 750, 2), individualSeriesId: 'series-a' }
+    const friday = { ...lesson('fri', ['a'], 660, 780, 5), individualSeriesId: 'series-b' }
+    expect(getLessonWeekdays(tuesday, [tuesday, friday])).toEqual([tuesday])
+    expect(getSeparateLessonWeekdays(tuesday, [tuesday, friday])).toEqual([friday])
   })
 
   it('요일 변경 시 기존 수업 ID를 유지하고 선택 해제한 요일만 제거한다', () => {

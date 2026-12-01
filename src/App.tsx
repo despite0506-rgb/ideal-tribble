@@ -80,6 +80,7 @@ import {
   getTodayWeekday,
   groupLessonsBySeries,
   getLessonWeekdays,
+  getSeparateLessonWeekdays,
   applyLessonEdits,
   inferStudentSubjects,
   isKoreanLesson,
@@ -2088,9 +2089,10 @@ function LessonModal({
   onDelete: (lessonId: string, keepOpen?: boolean) => void
 }) {
   const sourceLesson = lesson ?? templateLesson
-  const [existingLessons] = useState(() => lesson ? getLessonWeekdays(lesson, lessons) : [])
+  const [existingLessons, setExistingLessons] = useState(() => lesson ? getLessonWeekdays(lesson, lessons) : [])
   const existingByDay = new Map(existingLessons.map((item) => [item.weekday, item]))
   const sourceDays = lesson ? existingLessons : templateLesson ? [templateLesson] : []
+  const separateDays = lesson ? getSeparateLessonWeekdays(lesson, lessons).filter((item) => !existingByDay.has(item.weekday)) : []
   const initialParticipantIds = sourceLesson?.participants.map((participant) => participant.studentId)
     ?? (presetStudentId ? [presetStudentId] : [])
   const initialRides = Object.fromEntries(
@@ -2194,6 +2196,16 @@ function LessonModal({
     setWeekdayTimes((times) => ({ ...times, [weekday]: times[weekday] ?? { start, end } }))
     setSelectedWeekdays((current) => [...current, weekday].sort((first, second) => first - second))
   }
+  const linkWeekday = (item: Lesson) => {
+    setExistingLessons((current) => [...current, item])
+    setWeekdayTimes((current) => ({ ...current, [item.weekday]: { start: minutesToTime(item.startMinute), end: minutesToTime(item.endMinute) } }))
+    setWeekdayRides((current) => ({
+      ...current,
+      [item.weekday]: Object.fromEntries(item.participants.map(({ studentId, transport }) => [studentId, transport])),
+    }))
+    setSelectedWeekdays((current) => [...new Set([...current, item.weekday])].sort((a, b) => a - b))
+    setErrors([])
+  }
   const updateWeekdayTime = (weekday: Weekday, patch: Partial<LessonTimeValue>) => {
     setWeekdayTimes((current) => ({
       ...current,
@@ -2203,11 +2215,12 @@ function LessonModal({
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    const seriesLesson = existingLessons.find((item) => item.kind === kind && (kind === 'group' ? item.groupSeriesId : item.individualSeriesId))
     const groupSeriesId = kind === 'group'
-      ? (lesson?.kind === 'group' ? lesson.groupSeriesId ?? lesson.id : createId('group'))
+      ? seriesLesson?.groupSeriesId ?? createId('group')
       : undefined
     const individualSeriesId = kind === 'individual'
-      ? lesson?.individualSeriesId ?? createId('series')
+      ? seriesLesson?.individualSeriesId ?? createId('series')
       : undefined
     const editedIds = new Set(existingLessons.map(({ id }) => id))
     const otherLessons = lessons.filter(({ id }) => !editedIds.has(id))
@@ -2386,6 +2399,15 @@ function LessonModal({
                 </button>
               ))}
             </div>
+            {separateDays.length > 0 && (
+              <div className="lesson-conflict-actions">
+                {separateDays.map((item) => (
+                  <button key={item.id} type="button" className="button secondary" onClick={() => linkWeekday(item)}>
+                    {WEEKDAYS.find(({ value }) => value === item.weekday)?.long} {minutesToTime(item.startMinute)}–{minutesToTime(item.endMinute)} 수업 연결
+                  </button>
+                ))}
+              </div>
+            )}
             {existingLessons.some(({ weekday }) => !selectedWeekdays.includes(weekday)) && (
               <p>선택을 해제한 요일의 수업은 변경 사항을 저장하면 시간표에서 삭제됩니다.</p>
             )}
