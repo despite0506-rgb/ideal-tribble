@@ -3539,7 +3539,7 @@ function draftStudentAsStudent(student: DraftStudent): Student {
   }
 }
 
-function findLabConflicts(lessons: Lesson[], students: Student[]): LabConflict[] {
+function findStudentLessonConflicts(lessons: Lesson[], students: Student[]): LabConflict[] {
   const conflicts: LabConflict[] = []
   for (let firstIndex = 0; firstIndex < lessons.length; firstIndex += 1) {
     const first = lessons[firstIndex]!
@@ -3634,7 +3634,7 @@ function ScheduleLabPage({ drafts, liveLessons, students, settings, teacherNames
   useEffect(() => { if (!drafts.some((item) => item.id === selectedId)) setSelectedId(drafts[0]?.id ?? null) }, [drafts, selectedId])
   const virtualStudents = draft?.virtualStudents.map(draftStudentAsStudent) ?? []
   const allStudents = [...students, ...virtualStudents]
-  const conflicts = draft ? findLabConflicts(draft.lessons, allStudents) : []
+  const conflicts = draft ? findStudentLessonConflicts(draft.lessons, allStudents) : []
   const conflictIds = new Set(conflicts.flatMap((conflict) => [conflict.firstId, conflict.secondId]))
   const shownLessons = draft?.lessons.filter((lesson) => teacherFilter === 'all' || lesson.teacherId === teacherFilter) ?? []
   const [displayStart, displayEnd] = settings.labDisplayRange ?? [settings.startMinute, settings.endMinute]
@@ -3849,6 +3849,8 @@ function StudentDetail({
   const [familyModalOpen, setFamilyModalOpen] = useState(false)
   const feedbacks = [...student.feedbacks].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
   const rosterTeachers = getRosterTeachers(student)
+  const scheduleConflicts = findStudentLessonConflicts(lessons, allStudents)
+  const conflictingLessonIds = new Set(scheduleConflicts.flatMap(({ firstId, secondId }) => [firstId, secondId]))
   const groupLessons = lessons.filter((lesson) => lesson.kind === 'group')
   const familyMembers = student.familyId ? allStudents.filter((item) => item.familyId === student.familyId) : []
 
@@ -3934,7 +3936,10 @@ function StudentDetail({
 
       <div className="student-detail-layout">
         <section className="detail-card student-schedule-card">
-          <header><div><CalendarDays size={18} /><h3>개인 시간표</h3></div><span>그룹 수업도 함께 표시됩니다.</span></header>
+          <header><div><CalendarDays size={18} /><h3>개인 시간표</h3></div><span>모든 선생님의 수업</span></header>
+          {scheduleConflicts.length > 0 && (
+            <p className="student-schedule-conflicts" role="status"><TriangleAlert size={15} /> 겹치는 수업이 {scheduleConflicts.length}건 있습니다.</p>
+          )}
           {lessons.length === 0 ? (
             <div className="detail-empty">등록된 수업이 없습니다.</div>
           ) : (
@@ -3947,9 +3952,9 @@ function StudentDetail({
                   .filter(Boolean)
                   .join(' · ')
                 return (
-                  <button type="button" className={transportEnabled ? '' : 'without-transport'} key={lesson.id} onClick={() => onOpenLesson(lesson.id)}>
+                  <button type="button" className={`${transportEnabled ? '' : 'without-transport'}${conflictingLessonIds.has(lesson.id) ? ' is-conflicting' : ''}`} key={lesson.id} onClick={() => onOpenLesson(lesson.id)}>
                     <span className="student-lesson-day">{WEEKDAYS.find((day) => day.value === lesson.weekday)?.short}</span>
-                    <span className="student-lesson-main"><strong>{lesson.label}</strong><small>{teacherNames[teacherIndex]} · {minutesToTime(lesson.startMinute)}–{minutesToTime(lesson.endMinute)} · {people}</small></span>
+                    <span className="student-lesson-main"><strong>{lesson.label}{conflictingLessonIds.has(lesson.id) && <span className="student-conflict-label">시간 겹침</span>}</strong><small>{teacherNames[teacherIndex]} · {minutesToTime(lesson.startMinute)}–{minutesToTime(lesson.endMinute)} · {people}</small></span>
                     {lesson.kind === 'group' && <span className="student-group-badge">그룹 {lesson.participants.length}인</span>}
                     {transportEnabled && participant && <RidePills transport={participant.transport} compact />}
                     <Pencil size={14} aria-hidden="true" />
@@ -4435,7 +4440,7 @@ export default function App() {
       const sourceToResolved = new Map(sourceLessons.map((lesson, index) => [lesson.id, resolved[index]!]))
       prospectiveLessons = [...appState.lessons.map((lesson) => sourceToResolved.get(lesson.id) ?? lesson), ...sourceLessons.filter((lesson) => !appState.lessons.some((item) => item.id === lesson.id)).map((lesson) => sourceToResolved.get(lesson.id)!)]
     }
-    const publishConflicts = findLabConflicts(prospectiveLessons, appState.students)
+    const publishConflicts = findStudentLessonConflicts(prospectiveLessons, appState.students)
     if (publishConflicts.length > 0) {
       setNotice(`실제 시간표와 충돌해 반영할 수 없습니다. ${publishConflicts[0]?.message ?? ''}`)
       return false

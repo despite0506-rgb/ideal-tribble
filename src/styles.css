@@ -5273,3 +5273,27 @@ button.selected-student-chip {
   background: #fff;
   cursor: pointer;
 }
+
+
+.student-schedule-conflicts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 12px;
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.student-lesson-list > button.is-conflicting {
+  border-color: #e4b6b6;
+  background: var(--danger-soft);
+}
+
+.student-conflict-label {
+  display: inline-block;
+  margin-inline-start: 5px;
+  color: var(--danger);
+  font-size: 10px;
+  font-weight: 700;
+}
