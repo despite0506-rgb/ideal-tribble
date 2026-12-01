@@ -79,6 +79,8 @@ import {
   getScheduleColumns,
   getTodayWeekday,
   groupLessonsBySeries,
+  getLessonWeekdays,
+  applyLessonEdits,
   inferStudentSubjects,
   isKoreanLesson,
   intervalsOverlap,
@@ -2082,10 +2084,13 @@ function LessonModal({
   teacherId: TeacherId
   transportEnabled: boolean
   onClose: () => void
-  onSave: (lessons: Lesson[], keepOpen?: boolean) => void
+  onSave: (lessons: Lesson[], keepOpen?: boolean, removedIds?: string[]) => void
   onDelete: (lessonId: string, keepOpen?: boolean) => void
 }) {
   const sourceLesson = lesson ?? templateLesson
+  const [existingLessons] = useState(() => lesson ? getLessonWeekdays(lesson, lessons) : [])
+  const existingByDay = new Map(existingLessons.map((item) => [item.weekday, item]))
+  const sourceDays = lesson ? existingLessons : templateLesson ? [templateLesson] : []
   const initialParticipantIds = sourceLesson?.participants.map((participant) => participant.studentId)
     ?? (presetStudentId ? [presetStudentId] : [])
   const initialRides = Object.fromEntries(
@@ -2095,20 +2100,21 @@ function LessonModal({
   const initialStart = minutesToTime(sourceLesson?.startMinute ?? 15 * 60)
   const initialEnd = minutesToTime(sourceLesson?.endMinute ?? 15 * 60 + 50)
   const [kind, setKind] = useState<Lesson['kind']>(sourceLesson?.kind ?? presetKind ?? 'individual')
-  const [selectedWeekdays, setSelectedWeekdays] = useState<Weekday[]>([initialWeekday])
+  const [selectedWeekdays, setSelectedWeekdays] = useState<Weekday[]>(() => sourceDays.length ? sourceDays.map((item) => item.weekday) : [initialWeekday])
   const start = initialStart
   const end = initialEnd
-  const [weekdayTimes, setWeekdayTimes] = useState<Partial<Record<Weekday, LessonTimeValue>>>({
-    [initialWeekday]: { start: initialStart, end: initialEnd },
-  })
+  const [weekdayTimes, setWeekdayTimes] = useState<Partial<Record<Weekday, LessonTimeValue>>>(() => Object.fromEntries(sourceDays.map((item) => [
+    item.weekday, { start: minutesToTime(item.startMinute), end: minutesToTime(item.endMinute) },
+  ])))
   const [label, setLabel] = useState(sourceLesson?.label ?? '수학 · 정규')
-  const [color, setColor] = useState(sourceLesson?.colorMode === 'auto' ? '' : sourceLesson?.color ?? '')
+  const initialColor = sourceLesson?.colorMode === 'auto' ? '' : sourceLesson?.color ?? ''
+  const [color, setColor] = useState(initialColor)
   const [note, setNote] = useState(sourceLesson?.note ?? '')
   const [participantIds, setParticipantIds] = useState<string[]>(initialParticipantIds)
   const [rides, setRides] = useState<Record<string, Transport>>(initialRides)
-  const [weekdayRides, setWeekdayRides] = useState<Partial<Record<Weekday, Record<string, Transport>>>>({
-    [initialWeekday]: initialRides,
-  })
+  const [weekdayRides, setWeekdayRides] = useState<Partial<Record<Weekday, Record<string, Transport>>>>(() => Object.fromEntries(sourceDays.map((item) => [
+    item.weekday, Object.fromEntries(item.participants.map(({ studentId, transport }) => [studentId, transport])),
+  ])))
   const [errors, setErrors] = useState<LessonValidationIssue[]>([])
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
@@ -2124,8 +2130,8 @@ function LessonModal({
       <LessonModal key={conflictLesson.id} lesson={conflictLesson} students={students} lessons={lessons}
         teacherId={conflictLesson.teacherId} transportEnabled={transportEnabled}
         onClose={() => setConflictAction(null)}
-        onSave={(saved, keepOpen) => {
-          onSave(saved, true)
+        onSave={(saved, keepOpen, removedIds) => {
+          onSave(saved, true, removedIds)
           if (!keepOpen) returnToDraft()
         }}
         onDelete={(lessonId, keepOpen) => {
@@ -2200,21 +2206,36 @@ function LessonModal({
     const groupSeriesId = kind === 'group'
       ? (lesson?.kind === 'group' ? lesson.groupSeriesId ?? lesson.id : createId('group'))
       : undefined
+    const individualSeriesId = kind === 'individual'
+      ? lesson?.individualSeriesId ?? createId('series')
+      : undefined
+    const editedIds = new Set(existingLessons.map(({ id }) => id))
+    const otherLessons = lessons.filter(({ id }) => !editedIds.has(id))
     const sharedDraft: Omit<LessonDraft, 'weekday' | 'startMinute' | 'endMinute' | 'participants'> = {
       kind,
       groupSeriesId,
+      individualSeriesId,
       teacherId: lesson?.teacherId ?? teacherId,
       label: label.trim(),
       color: color || undefined,
       colorMode: color ? 'custom' : 'auto',
       note: note.trim(),
     }
-    const participantsForWeekday = (weekday: Weekday) => {
+    const draftForWeekday = (weekday: Weekday): LessonDraft => {
       const lessonTime = weekdayTimes[weekday] ?? { start, end }
-      return participantIds.map((studentId) => {
+      const dayLesson = existingByDay.get(weekday)
+      const configuredRideDay = kind === 'group' || dayLesson?.kind === kind
+      const dayStudentIds = kind === 'group' && dayLesson
+        ? [...new Set([
+          ...dayLesson.participants.map(({ studentId }) => studentId).filter((id) => !initialParticipantIds.includes(id) || participantIds.includes(id)),
+          ...participantIds.filter((id) => !initialParticipantIds.includes(id)),
+        ])]
+        : participantIds
+      const participants = dayStudentIds.map((studentId) => {
+        const useDayRide = configuredRideDay && (kind === 'group' || rides[studentId] === initialRides[studentId])
         const transport = transportEnabled
-          ? rideFor(studentId, kind === 'group' ? weekday : undefined)
-          : lesson?.participants.find((participant) => participant.studentId === studentId)?.transport
+          ? rideFor(studentId, useDayRide ? weekday : undefined)
+          : (dayLesson ?? lesson)?.participants.find((participant) => participant.studentId === studentId)?.transport
             ?? templateLesson?.participants.find((participant) => participant.studentId === studentId)?.transport
             ?? { arrivalRide: false, departureRide: false }
         return {
@@ -2230,19 +2251,25 @@ function LessonModal({
           } : transport,
         }
       })
+      const retainDayColor = dayLesson && color === initialColor
+      return {
+        ...sharedDraft,
+        weekday,
+        startMinute: timeToMinutes(lessonTime.start),
+        endMinute: timeToMinutes(lessonTime.end),
+        label: dayLesson && label === lesson?.label ? dayLesson.label : sharedDraft.label,
+        note: dayLesson && note === lesson?.note ? dayLesson.note : sharedDraft.note,
+        color: retainDayColor ? dayLesson.color : sharedDraft.color,
+        colorMode: retainDayColor ? dayLesson.colorMode : sharedDraft.colorMode,
+        participants,
+      }
     }
-    const nextErrors = selectedWeekdays.length === 0
+    const drafts = selectedWeekdays.map(draftForWeekday)
+    const nextErrors = drafts.length === 0
       ? [{ message: '요일을 한 개 이상 선택해 주세요.' }]
-      : selectedWeekdays.flatMap((weekday) => {
-        const dayName = WEEKDAYS.find((day) => day.value === weekday)?.long ?? ''
-        const time = weekdayTimes[weekday] ?? { start, end }
-        return validateLessonIssues({
-          ...sharedDraft,
-          weekday,
-          startMinute: timeToMinutes(time.start),
-          endMinute: timeToMinutes(time.end),
-          participants: participantsForWeekday(weekday),
-        }, students, lessons, lesson?.id)
+      : drafts.flatMap((draft) => {
+        const dayName = WEEKDAYS.find((day) => day.value === draft.weekday)?.long ?? ''
+        return validateLessonIssues(draft, students, otherLessons)
           .map((issue) => issue.conflictingLessonId ? { ...issue, message: `${dayName}: ${issue.message}` } : issue)
       })
     if (!sharedDraft.label) nextErrors.unshift({ message: '수업 이름을 입력해 주세요.' })
@@ -2250,21 +2277,19 @@ function LessonModal({
       setErrors([...new Map(nextErrors.map((issue) => [issue.conflictingLessonId ?? issue.message, issue])).values()])
       return
     }
-    const existingWeekday = lesson && selectedWeekdays.includes(lesson.weekday) ? lesson.weekday : selectedWeekdays[0]
+    const movedWeekday = existingLessons.length === 1 && lesson && !selectedWeekdays.includes(lesson.weekday)
+      ? selectedWeekdays[0] : undefined
     const createdAt = new Date().toISOString()
-    onSave(selectedWeekdays.map((weekday) => {
-      const time = weekdayTimes[weekday] ?? { start, end }
-      const existingLesson = weekday === existingWeekday ? lesson : undefined
+    const saved = drafts.map((draft) => {
+      const existingLesson = existingByDay.get(draft.weekday) ?? (draft.weekday === movedWeekday ? lesson : undefined)
       return {
-        ...sharedDraft,
-        weekday,
-        startMinute: timeToMinutes(time.start),
-        endMinute: timeToMinutes(time.end),
-        participants: participantsForWeekday(weekday),
+        ...draft,
         id: existingLesson?.id ?? createId('lesson'),
         createdAt: existingLesson?.createdAt ?? createdAt,
       }
-    }))
+    })
+    const savedIds = new Set(saved.map(({ id }) => id))
+    onSave(saved, false, existingLessons.filter(({ id }) => !savedIds.has(id)).map(({ id }) => id))
   }
 
   return (
@@ -2361,6 +2386,9 @@ function LessonModal({
                 </button>
               ))}
             </div>
+            {existingLessons.some(({ weekday }) => !selectedWeekdays.includes(weekday)) && (
+              <p>선택을 해제한 요일의 수업은 변경 사항을 저장하면 시간표에서 삭제됩니다.</p>
+            )}
           </fieldset>
           <fieldset className="group-weekday-times">
             <legend>요일별 수업 시간 <em>직접 입력하거나 시·분을 선택하세요 · 10분 단위</em></legend>
@@ -2452,7 +2480,7 @@ function LessonModal({
         <footer className="modal-footer">
           {lesson && (
             <button type="button" className="button danger-ghost" onClick={() => setConfirmingDelete(true)}>
-              <Trash2 size={16} /> 수업 삭제
+              <Trash2 size={16} /> {existingLessons.length > 1 ? `${WEEKDAYS.find((day) => day.value === lesson.weekday)?.long} 수업 삭제` : '수업 삭제'}
             </button>
           )}
           <span className="footer-spacer" />
@@ -3707,7 +3735,7 @@ function ScheduleLabPage({ drafts, liveLessons, students, settings, teacherNames
     )}
     {virtualOpen && <VirtualStudentModal onClose={() => setVirtualOpen(false)} onSave={(student) => { updateDraft({ virtualStudents: [...draft.virtualStudents, student] }); setVirtualOpen(false) }} />}
     {publishOpen && <PublishDraftModal draft={draft} students={students} conflicts={conflicts} activeTeacherId={activeTeacherId} teacherNames={teacherNames} onClose={() => setPublishOpen(false)} onPublish={(mode, teacherId, ids) => { if (onPublish(draft, mode, teacherId, ids)) setPublishOpen(false) }} />}
-    {lessonEditor && <LessonModal key={lessonEditor.lessonId ?? `lab-new-${lessonEditor.weekday}`} lesson={editLesson} students={allStudents} lessons={draft.lessons} presetWeekday={lessonEditor.weekday} teacherId={teacherFilter === 'all' ? activeTeacherId : teacherFilter} transportEnabled={settings.transportEnabled} onClose={() => setLessonEditor(null)} onSave={(saved, keepOpen) => { pushUndo(); const savedMap = new Map(saved.map((lesson) => [lesson.id, lesson])); updateDraft({ lessons: [...draft.lessons.map((lesson) => savedMap.get(lesson.id) ?? lesson), ...saved.filter((lesson) => !draft.lessons.some((item) => item.id === lesson.id))] }); if (!keepOpen) setLessonEditor(null) }} onDelete={(lessonId, keepOpen) => { pushUndo(); updateDraft({ lessons: draft.lessons.filter((lesson) => lesson.id !== lessonId) }); if (!keepOpen) setLessonEditor(null) }} />}
+    {lessonEditor && <LessonModal key={lessonEditor.lessonId ?? `lab-new-${lessonEditor.weekday}`} lesson={editLesson} students={allStudents} lessons={draft.lessons} presetWeekday={lessonEditor.weekday} teacherId={teacherFilter === 'all' ? activeTeacherId : teacherFilter} transportEnabled={settings.transportEnabled} onClose={() => setLessonEditor(null)} onSave={(saved, keepOpen, removedIds = []) => { pushUndo(); updateDraft({ lessons: applyLessonEdits(draft.lessons, saved, removedIds) }); if (!keepOpen) setLessonEditor(null) }} onDelete={(lessonId, keepOpen) => { pushUndo(); updateDraft({ lessons: draft.lessons.filter((lesson) => lesson.id !== lessonId) }); if (!keepOpen) setLessonEditor(null) }} />}
   </section>
 }
 
@@ -4373,18 +4401,12 @@ export default function App() {
     })
   }
 
-  const saveLessons = (savedLessons: Lesson[], keepOpen = false) => {
-    setAppState((current) => {
-      const savedById = new Map(savedLessons.map((lesson) => [lesson.id, lesson]))
-      const currentIds = new Set(current.lessons.map((lesson) => lesson.id))
-      return {
-        ...current,
-        lessons: [
-          ...current.lessons.map((lesson) => savedById.get(lesson.id) ?? lesson),
-          ...savedLessons.filter((lesson) => !currentIds.has(lesson.id)),
-        ],
-      }
-    })
+  const saveLessons = (savedLessons: Lesson[], keepOpen = false, removedIds: string[] = []) => {
+    setAppState((current) => ({ ...current, lessons: applyLessonEdits(current.lessons, savedLessons, removedIds) }))
+    if (removedIds.length) {
+      lessonMoveHistoryRef.current = lessonMoveHistoryRef.current.filter(({ id }) => !removedIds.includes(id))
+      setCanUndoLessonMove(lessonMoveHistoryRef.current.length > 0)
+    }
     if (!keepOpen) setLessonModal({ open: false })
     setNotice(savedLessons.length > 1
       ? `${savedLessons.length}개 요일에 수업을 저장했습니다.`

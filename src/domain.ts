@@ -87,6 +87,34 @@ export type GroupLessonSeries = {
   lessons: Lesson[]
 }
 
+export function getLessonWeekdays(lesson: Lesson, lessons: Lesson[]): Lesson[] {
+  const related = lessons.filter((candidate) => {
+    if (candidate.teacherId !== lesson.teacherId || candidate.kind !== lesson.kind) return false
+    if (lesson.kind === 'group') {
+      return (candidate.groupSeriesId ?? candidate.id) === (lesson.groupSeriesId ?? lesson.id)
+    }
+    const studentId = lesson.participants[0]?.studentId
+    if (!studentId || candidate.participants[0]?.studentId !== studentId) return false
+    if (lesson.individualSeriesId || candidate.individualSeriesId) {
+      return lesson.individualSeriesId === candidate.individualSeriesId
+    }
+    // Older multi-day registrations assigned the same creation timestamp to each day.
+    return Boolean(lesson.createdAt) && candidate.createdAt === lesson.createdAt && candidate.label === lesson.label
+  })
+  const byDay = new Map<Weekday, Lesson>([[lesson.weekday, lesson]])
+  for (const candidate of related) {
+    if (!byDay.has(candidate.weekday)) byDay.set(candidate.weekday, candidate)
+  }
+  return [...byDay.values()].sort((a, b) => a.weekday - b.weekday)
+}
+
+export function applyLessonEdits(lessons: Lesson[], saved: Lesson[], removedIds: string[]): Lesson[] {
+  const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]))
+  for (const id of removedIds) byId.delete(id)
+  for (const lesson of saved) byId.set(lesson.id, lesson)
+  return [...byId.values()]
+}
+
 export function groupLessonsBySeries(lessons: Lesson[]): GroupLessonSeries[] {
   const series = new Map<string, Lesson[]>()
   lessons.filter((lesson) => lesson.kind === 'group').forEach((lesson) => {
@@ -546,6 +574,7 @@ export function validateState(value: unknown): value is AppState {
     lessonIds.add(lesson.id)
     if (lesson.kind !== 'individual' && lesson.kind !== 'group') return false
     if (lesson.groupSeriesId !== undefined && typeof lesson.groupSeriesId !== 'string') return false
+    if (lesson.individualSeriesId !== undefined && typeof lesson.individualSeriesId !== 'string') return false
     if (lesson.color !== undefined && (typeof lesson.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(lesson.color))) return false
     if (lesson.colorMode !== undefined && lesson.colorMode !== 'auto' && lesson.colorMode !== 'custom') return false
     if (lesson.teacherId !== undefined && !['teacher-1', 'teacher-2', 'teacher-3'].includes(lesson.teacherId)) return false

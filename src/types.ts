@@ -65,6 +65,7 @@ export type Lesson = {
   id: string
   kind: 'individual' | 'group'
   groupSeriesId?: string
+  individualSeriesId?: string
   teacherId: TeacherId
   weekday: Weekday
   startMinute: number

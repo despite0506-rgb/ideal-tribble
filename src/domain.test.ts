@@ -15,6 +15,8 @@ import {
   getStudentGradeGroup,
   gradeGroupSortValue,
   groupLessonsBySeries,
+  getLessonWeekdays,
+  applyLessonEdits,
   layoutLessons,
   lessonOccurrenceDates,
   lessonsForStudent,
@@ -346,6 +348,35 @@ describe('그룹 수업 무결성', () => {
     expect(grouped).toHaveLength(2)
     expect(grouped.find((series) => series.id === 'series-a')?.lessons.map((item) => item.id)).toEqual(['monday', 'thursday'])
     expect(grouped.find((series) => series.id === 'legacy')?.lessons).toEqual([legacy])
+  })
+})
+
+describe('요일별 수업 수정', () => {
+  it('기존 그룹 수업을 어느 요일에서 열어도 각 요일의 시간과 함께 불러온다', () => {
+    const tuesday = { ...lesson('tue', ['a', 'b'], 630, 750, 2), groupSeriesId: 'group-a' }
+    const thursday = { ...lesson('thu', ['a', 'b'], 640, 760, 4), groupSeriesId: 'group-a' }
+    const unrelated = lesson('other', ['a', 'b'], 630, 750, 3)
+    const lessons = [thursday, unrelated, tuesday]
+    expect(getLessonWeekdays(tuesday, lessons)).toEqual([tuesday, thursday])
+    expect(getLessonWeekdays(thursday, lessons)).toEqual([tuesday, thursday])
+  })
+
+  it('기존 개인 수업은 같이 등록한 요일을 찾고 별도 등록한 수업은 유지한다', () => {
+    const tuesday = lesson('tue', ['a'], 630, 750, 2)
+    const thursday = lesson('thu', ['a'], 630, 750, 4)
+    const separate = { ...lesson('fri', ['a'], 630, 750, 5), individualSeriesId: 'separate' }
+    expect(getLessonWeekdays(tuesday, [separate, thursday, tuesday])).toEqual([tuesday, thursday])
+  })
+
+  it('요일 변경 시 기존 수업 ID를 유지하고 선택 해제한 요일만 제거한다', () => {
+    const tuesday = lesson('tue', ['a'], 630, 750, 2)
+    const thursday = lesson('thu', ['a'], 630, 750, 4)
+    const separate = lesson('other', ['b'], 630, 750, 2)
+    const updated = { ...tuesday, startMinute: 640, individualSeriesId: 'series-a' }
+    const friday = { ...lesson('fri', ['a'], 630, 750, 5), individualSeriesId: 'series-a' }
+    const saved = applyLessonEdits([tuesday, thursday, separate], [updated, friday], [thursday.id])
+    expect(saved).toEqual([updated, separate, friday])
+    expect(getLessonWeekdays(friday, saved)).toEqual([updated, friday])
   })
 })
 
