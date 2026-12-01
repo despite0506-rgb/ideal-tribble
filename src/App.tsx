@@ -3705,11 +3705,10 @@ function ScheduleLabPage({ drafts, liveLessons, students, settings, teacherNames
     const key = (event: KeyboardEvent) => { if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.key.toLowerCase() !== 'z') return; const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')) return; if (!undoRef.current.length) return; event.preventDefault(); undo() }
     document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key)
   })
-  if (!draft) return <section className="lab-empty-page"><span><Beaker size={38} /></span><h2>시간표 실험실</h2><p>실제 시간표에 영향을 주지 않고 여러 조합을 만들어 비교할 수 있습니다.</p><button type="button" className="button primary" onClick={() => setCreateOpen(true)}><Plus size={16} /> 첫 시안 만들기</button>{backupLabel && <button type="button" className="button secondary" onClick={onRestore}><RotateCcw size={15} /> 직전 실제 시간표 복구</button>}{createOpen && <CreateDraftModal teacherNames={teacherNames} onClose={() => setCreateOpen(false)} onCreate={(name, source) => { const created = onCreate(name, source); setSelectedId(created.id); setCreateOpen(false) }} />}</section>
+  if (!draft) return <section className="lab-empty-page"><span><Beaker size={38} /></span><h2>저장된 시안이 없습니다</h2><button type="button" className="button primary" onClick={() => setCreateOpen(true)}><Plus size={16} /> 첫 시안 만들기</button>{backupLabel && <button type="button" className="button secondary" onClick={onRestore}><RotateCcw size={15} /> 직전 실제 시간표 복구</button>}{createOpen && <CreateDraftModal teacherNames={teacherNames} onClose={() => setCreateOpen(false)} onCreate={(name, source) => { const created = onCreate(name, source); setSelectedId(created.id); setCreateOpen(false) }} />}</section>
   const draftToDelete = drafts.find((item) => item.id === deleteDraftId)
   const editLesson = draft.lessons.find((lesson) => lesson.id === lessonEditor?.lessonId)
   return <section className="schedule-lab-page">
-    <header className="lab-page-header"><div><span className="lab-watermark"><Beaker size={17} /> 연습용 시간표</span><h2>시간표 실험실</h2><p>여기서 변경해도 실제 수업·출석·결제에는 영향을 주지 않습니다.</p></div><div>{backupLabel && <button type="button" className="button secondary" onClick={onRestore}><RotateCcw size={15} /> 직전 실제 시간표 복구</button>}<button type="button" className="button secondary" onClick={() => setCreateOpen(true)}><Plus size={15} /> 새 시안</button><button type="button" className="button primary" onClick={() => setPublishOpen(true)}>실제 시간표로 반영</button></div></header>
     <div className="lab-workspace">
       <div className="lab-workspace-toolbar">
         <div>
@@ -3724,7 +3723,18 @@ function ScheduleLabPage({ drafts, liveLessons, students, settings, teacherNames
           )}
           <input value={draft.name} onChange={(event) => updateDraft({ name: event.target.value })} aria-label="시안 이름" />
         </div>
-        <div>{canUndo && <button type="button" onClick={undo} title="Ctrl/⌘+Z"><RotateCcw size={14} /> 되돌리기</button>}<button type="button" onClick={() => setVirtualOpen(true)}><UserPlus size={14} /> 가상 학생</button><button type="button" onClick={() => setLessonEditor({ weekday: getTodayWeekday() })}><Plus size={14} /> 수업 추가</button><button type="button" className="danger" aria-label="시안 삭제" title="시안 삭제" onClick={() => setDeleteDraftId(draft.id)}><Trash2 size={14} /></button></div></div>
+        <div className="lab-toolbar-actions">
+          {canUndo && <button type="button" onClick={undo} title="Ctrl/⌘+Z"><RotateCcw size={14} /> 되돌리기</button>}
+          <button type="button" onClick={() => setVirtualOpen(true)}><UserPlus size={14} /> 가상 학생</button>
+          <button type="button" onClick={() => setLessonEditor({ weekday: getTodayWeekday() })}><Plus size={14} /> 수업 추가</button>
+          <button type="button" className="danger" aria-label="시안 삭제" title="시안 삭제" onClick={() => setDeleteDraftId(draft.id)}><Trash2 size={14} /></button>
+        </div>
+        <div className="lab-toolbar-actions lab-draft-actions">
+          {backupLabel && <button type="button" onClick={onRestore}><RotateCcw size={14} /> 직전 시간표 복구</button>}
+          <button type="button" onClick={() => setCreateOpen(true)}><Plus size={14} /> 새 시안</button>
+          <button type="button" className="lab-publish-button" onClick={() => setPublishOpen(true)}>실제 시간표로 반영</button>
+        </div>
+      </div>
       <div className="lab-teacher-tabs"><button type="button" className={teacherFilter === 'all' ? 'active' : ''} onClick={() => setTeacherFilter('all')}>전체</button>{TEACHERS.map((teacher) => <button type="button" className={teacherFilter === teacher.id ? 'active' : ''} key={teacher.id} onClick={() => setTeacherFilter(teacher.id)}>{teacherNames[teacher.index]}</button>)}</div>
       <div className="settings-time-range lab-display-range" role="group" aria-label="실험실 표시 시간">
         <span className="settings-label">보이는 시간</span>
@@ -5099,10 +5109,10 @@ export default function App() {
       </aside>
 
       <main className="main-content">
-        <header className="topbar">
+        <header className={view === 'lab' ? 'topbar lab-topbar' : 'topbar'}>
           <div className="mobile-brand"><span>{scheduleSettings.academyName.trim().slice(0, 1) || '학'}</span><strong>{scheduleSettings.academyName}</strong></div>
           <div className="topbar-title">
-            <span className="eyebrow">ACADEMY SCHEDULE</span>
+            {view !== 'lab' && <span className="eyebrow">ACADEMY SCHEDULE</span>}
             <h1>{view === 'schedule'
               ? (selectedStudent ? `${selectedStudent.name} · ${activeTeacherName}` : `${activeTeacherName} 시간표`)
               : view === 'lab' ? '실험실'
@@ -5113,7 +5123,7 @@ export default function App() {
                   : view === 'student' ? `${detailStudent?.name ?? ''} 학생 페이지` : '학생 관리'}</h1>
             <p>{view === 'schedule'
               ? (scheduleSettings.transportEnabled ? '매주 반복되는 수업과 차량 이용을 한눈에 확인하세요.' : '매주 반복되는 수업을 한눈에 확인하세요.')
-              : view === 'lab' ? '실제 운영 자료에 영향을 주지 않고 시간표 시안을 자유롭게 조합하세요.'
+              : view === 'lab' ? '시안을 수정해도 실제 시간표에는 반영되지 않습니다.'
               : view === 'groups'
                 ? '그룹 일정과 참여 인원을 한곳에서 관리하세요.'
                 : view === 'attendance' ? '전체 원생의 월별 출결 현황과 미체크 수업을 확인하세요.'

@@ -4263,31 +4263,9 @@ button.selected-student-chip {
 .lab-empty-page h2 { margin: 0; font-size: 25px; letter-spacing: -.04em; }
 .lab-empty-page p { max-width: 440px; margin: 9px 0 24px; color: var(--text-muted); font-size: 13px; line-height: 1.65; }
 
-.lab-page-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 14px;
-  padding: 17px 19px;
-  border: 1px solid #ddd5f3;
-  border-radius: 15px;
-  background: linear-gradient(115deg, rgba(248, 246, 255, .96), rgba(240, 249, 248, .94));
-  box-shadow: var(--shadow-sm);
-}
-
-.lab-page-header h2 { margin: 7px 0 0; font-size: 21px; letter-spacing: -.035em; }
-.lab-page-header p { margin: 5px 0 0; color: var(--text-muted); font-size: 11px; }
-.lab-page-header > div:last-child { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
-
-.lab-watermark {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--lab-accent);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .06em;
+.topbar.lab-topbar {
+  min-height: 68px;
+  padding-block: 8px;
 }
 
 .lab-workspace,
@@ -4328,16 +4306,19 @@ button.selected-student-chip {
 
 .lab-workspace-toolbar {
   display: flex;
-  min-height: 61px;
+  min-height: 50px;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 9px 12px;
   border-bottom: 1px solid var(--border);
-  background: #fcfbff;
+  background: #fff;
 }
 
 .lab-workspace-toolbar > div { display: flex; min-width: 0; align-items: center; gap: 6px; }
+.lab-toolbar-actions { flex-wrap: wrap; }
+.lab-draft-actions { margin-left: auto; }
 .lab-workspace-toolbar input,
 .lab-workspace-toolbar select {
   min-width: 0;
@@ -4376,6 +4357,14 @@ button.selected-student-chip {
 .lab-teacher-tabs button:hover { border-color: #c4b8e7; color: var(--lab-accent-dark); background: var(--lab-soft); }
 .lab-workspace-toolbar button.danger { width: 34px; padding: 0; color: var(--danger); }
 .lab-workspace-toolbar button.danger:hover { border-color: #e8bcbc; background: var(--danger-soft); }
+
+.lab-workspace-toolbar .lab-publish-button {
+  border-color: var(--brand);
+  color: #fff;
+  background: var(--brand);
+}
+.lab-workspace-toolbar .lab-publish-button:hover { color: #fff; background: var(--brand); filter: brightness(.92); }
+.lab-empty-page h2 { margin-bottom: 16px; }
 
 .lab-teacher-tabs {
   display: flex;
@@ -4562,8 +4551,8 @@ button.selected-student-chip {
   .student-detail-layout { grid-template-columns: 1fr; }
   .lab-bottom-grid { grid-template-columns: 1fr; }
   .lab-workspace-toolbar { align-items: flex-start; flex-direction: column; }
-  .lab-workspace-toolbar > div { width: 100%; flex-wrap: wrap; }
-  .lab-workspace-toolbar > div:last-child { justify-content: flex-end; }
+  .lab-workspace-toolbar > div { max-width: 100%; flex-wrap: wrap; }
+  .lab-draft-actions { margin-left: 0; }
   .lab-workspace-toolbar input { width: min(320px, 55vw); }
 }
 
@@ -4648,16 +4637,8 @@ button.selected-student-chip {
   .top-add { min-width: 42px; width: 42px; padding: 0; }
   .top-add:not(:focus) { font-size: 0; gap: 0; }
   .schedule-lab-page { padding-top: 12px; }
-  .lab-page-header { align-items: stretch; flex-direction: column; padding: 14px; }
-  .lab-page-header h2 { font-size: 18px; }
-  .lab-page-header > div:last-child { display: grid; grid-template-columns: 1fr 1fr; justify-content: stretch; }
-  .lab-page-header > div:last-child .button:first-child:nth-last-child(3) { grid-column: 1 / -1; }
-  .lab-page-header .button { min-height: 38px; padding: 0 9px; font-size: 10px; }
   .lab-workspace-toolbar { padding: 9px; }
   .lab-workspace-toolbar input { width: 100%; flex: 1 1 160px; }
-  .lab-workspace-toolbar > div:last-child { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 34px; }
-  .lab-workspace-toolbar > div:last-child button { padding: 0 5px; }
-  .lab-workspace-toolbar > div:last-child button:first-child:nth-last-child(4) { grid-column: 1 / -1; }
   .lab-teacher-tabs button { flex: 1; min-width: 70px; }
   .lab-watermark-bg { top: 84px; right: 14px; font-size: 24px; }
   .lab-bottom-grid { padding: 8px; }
