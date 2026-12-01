@@ -4966,7 +4966,7 @@ export default function App() {
             <LayoutDashboard size={18} /> 시간표
           </button>
           <button type="button" className={view === 'lab' ? 'active' : ''} onClick={() => setView('lab')} title="Ctrl/⌘ + Shift + P">
-            <Beaker size={18} /> 시간표 실험실 <span>{labDrafts.length}</span>
+            <Beaker size={18} /> 실험실 <span>{labDrafts.length}</span>
           </button>
           <button type="button" className={view === 'groups' ? 'active' : ''} onClick={() => setView('groups')}>
             <UsersRound size={18} /> 그룹 수업 <span>{groupSeries.length}</span>
@@ -5051,7 +5051,7 @@ export default function App() {
             <span className="eyebrow">ACADEMY SCHEDULE</span>
             <h1>{view === 'schedule'
               ? (selectedStudent ? `${selectedStudent.name} · ${activeTeacherName}` : `${activeTeacherName} 시간표`)
-              : view === 'lab' ? '시간표 실험실'
+              : view === 'lab' ? '실험실'
               : view === 'groups'
                 ? `${activeTeacherName} 그룹 수업`
                 : view === 'attendance' ? '월별 출석 관리'
@@ -5066,7 +5066,7 @@ export default function App() {
                   : view === 'payments' ? '학생별 납부 여부와 결제금액, 결제일을 관리하세요.'
                   : view === 'student' ? '수업 현황과 피드백, Notion 연결을 관리하세요.' : '학생 정보와 개인별 수업 현황을 관리하세요.'}</p>
           </div>
-          <button type="button" className="mobile-lab-button" onClick={() => setView(view === 'lab' ? 'schedule' : 'lab')} aria-label={view === 'lab' ? '실제 시간표로 돌아가기' : '시간표 실험실 열기'}><Beaker size={17} /></button>
+          <button type="button" className="mobile-lab-button" onClick={() => setView(view === 'lab' ? 'schedule' : 'lab')} aria-label={view === 'lab' ? '실제 시간표로 돌아가기' : '실험실 열기'}><Beaker size={17} /></button>
           <label className="mobile-teacher-select"><span className="sr-only">선생님 시간표</span><select value={activeTeacherId} onChange={(event) => { setActiveTeacherId(event.target.value as TeacherId); setView('schedule') }}>{TEACHERS.map((teacher) => <option value={teacher.id} key={teacher.id}>{scheduleSettings.teacherNames[teacher.index]}</option>)}</select></label>
           {view !== 'attendance' && view !== 'payments' && view !== 'lab' && (
             <button type="button" className="button primary top-add" onClick={() => {
