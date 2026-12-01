@@ -106,6 +106,26 @@ type ScheduleDisplay = 'timeline' | 'list'
 type Selection = 'all' | string
 type StudentSortMode = 'registered' | 'name'
 
+type AppScreen = {
+  view: View
+  activeTeacherId: TeacherId
+  detailStudentId: string | null
+  selectedStudentId: Selection
+}
+
+type AppHistoryEntry = { screen: AppScreen; depth: number }
+
+const DEFAULT_APP_SCREEN: AppScreen = {
+  view: 'schedule',
+  activeTeacherId: 'teacher-1',
+  detailStudentId: null,
+  selectedStudentId: 'all',
+}
+
+function readAppHistoryEntry(state: unknown): AppHistoryEntry | undefined {
+  return (state as { academyScreen?: AppHistoryEntry } | null)?.academyScreen
+}
+
 type LessonModalState = {
   open: boolean
   lessonId?: string
@@ -4034,7 +4054,7 @@ function StudentDetail({
 
   return (
     <section className="student-detail-page">
-      <button type="button" className="detail-back" onClick={onBack}><ArrowLeft size={16} /> 학생 목록</button>
+      <button type="button" className="detail-back" onClick={onBack}><ArrowLeft size={16} /> 뒤로가기</button>
       <div className="student-detail-hero">
         <div className="student-detail-profile">
           <Avatar student={student} size="lg" />
@@ -4262,8 +4282,9 @@ export default function App() {
   const [appState, setAppState] = useState<AppState>(initial.state)
   const [storageEnabled, setStorageEnabled] = useState(!initial.warning)
   const [storageWarning, setStorageWarning] = useState(initial.warning)
-  const [view, setView] = useState<View>('schedule')
-  const [activeTeacherId, setActiveTeacherId] = useState<TeacherId>('teacher-1')
+  const [initialScreen] = useState(() => readAppHistoryEntry(window.history.state)?.screen ?? DEFAULT_APP_SCREEN)
+  const [view, setView] = useState(initialScreen.view)
+  const [activeTeacherId, setActiveTeacherId] = useState(initialScreen.activeTeacherId)
   const [teacherHighlights, setTeacherHighlights] = useState<Set<TeacherId> | null>(null)
   const highlightedTeachers = useMemo(() => teacherHighlights ?? new Set([activeTeacherId]), [teacherHighlights, activeTeacherId])
   const toggleTeacherHighlight = (teacherId: TeacherId) => {
@@ -4274,8 +4295,8 @@ export default function App() {
       return next
     })
   }
-  const [detailStudentId, setDetailStudentId] = useState<string | null>(null)
-  const [selectedStudentId, setSelectedStudentId] = useState<Selection>('all')
+  const [detailStudentId, setDetailStudentId] = useState(initialScreen.detailStudentId)
+  const [selectedStudentId, setSelectedStudentId] = useState(initialScreen.selectedStudentId)
   const [studentQuery, setStudentQuery] = useState('')
   const [studentGrouping, setStudentGrouping] = useState<'grade' | 'teacher'>('grade')
   const [termScheduleMode, setTermScheduleMode] = useState<'save' | 'load' | null>(null)
@@ -4301,6 +4322,38 @@ export default function App() {
   const [operationsWeekStart, setOperationsWeekStart] = useState(() => weekStartValue())
   const [notice, setNotice] = useState('')
   const cloud = useCloudSync({ appState, setAppState, scheduleSettings, setScheduleSettings })
+
+  useEffect(() => {
+    const restoreScreen = (event: PopStateEvent) => {
+      const { view, activeTeacherId, detailStudentId, selectedStudentId } = readAppHistoryEntry(event.state)?.screen ?? DEFAULT_APP_SCREEN
+      setView(view)
+      setActiveTeacherId(activeTeacherId)
+      setDetailStudentId(detailStudentId)
+      setSelectedStudentId(selectedStudentId)
+      setScheduleFullscreen(false)
+      setLessonModal({ open: false })
+      setAttendanceModalLessonId(null)
+      setStudentModal({ open: false })
+    }
+    window.addEventListener('popstate', restoreScreen)
+    return () => window.removeEventListener('popstate', restoreScreen)
+  }, [])
+
+  useEffect(() => {
+    const screen = { view, activeTeacherId, detailStudentId, selectedStudentId }
+    const current = readAppHistoryEntry(window.history.state)
+    if (!current) {
+      window.history.replaceState({ ...window.history.state, academyScreen: { screen, depth: 0 } }, '')
+    } else if (view !== current.screen.view || activeTeacherId !== current.screen.activeTeacherId
+      || detailStudentId !== current.screen.detailStudentId || selectedStudentId !== current.screen.selectedStudentId) {
+      window.history.pushState({ academyScreen: { screen, depth: current.depth + 1 } }, '')
+    }
+  }, [view, activeTeacherId, detailStudentId, selectedStudentId])
+
+  const goBack = () => {
+    if ((readAppHistoryEntry(window.history.state)?.depth ?? 0) > 0) window.history.back()
+    else setView('students')
+  }
 
   useEffect(() => {
     if (!storageEnabled) return
@@ -5466,7 +5519,7 @@ export default function App() {
             allStudents={appState.students}
             teacherNames={scheduleSettings.teacherNames}
             transportEnabled={scheduleSettings.transportEnabled}
-            onBack={() => setView('students')}
+            onBack={goBack}
             onEdit={() => setStudentModal({ open: true, studentId: detailStudent.id })}
             onSaveTeacher={(teacherId, assigned) => saveStudentTeacher(detailStudent.id, teacherId, assigned)}
             onAddLesson={() => openNewLesson(undefined, detailStudent.id)}
