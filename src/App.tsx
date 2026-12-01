@@ -1182,12 +1182,13 @@ function DeleteConfirmationModal({
   onBack,
   onConfirm,
 }: {
-  kind: 'lesson' | 'student'
+  kind: 'lesson' | 'student' | 'draft'
   targetName: string
   description: string
   onBack: () => void
   onConfirm: () => void
 }) {
+  const targetLabel = kind === 'lesson' ? '수업' : kind === 'student' ? '학생' : '시안'
   const [confirmationName, setConfirmationName] = useState('')
   const matches = matchesDeletionConfirmation(confirmationName, targetName)
   const submit = (event: FormEvent) => {
@@ -1196,7 +1197,7 @@ function DeleteConfirmationModal({
   }
 
   return (
-    <ModalFrame title={kind === 'lesson' ? '수업 삭제' : '학생 삭제'} eyebrow="삭제 최종 확인" onClose={onBack}>
+    <ModalFrame title={`${targetLabel} 삭제`} eyebrow="삭제 최종 확인" onClose={onBack}>
       <form onSubmit={submit}>
         <div className="modal-body delete-confirmation-body">
           <span className="delete-warning-icon"><TriangleAlert size={24} aria-hidden="true" /></span>
@@ -1205,7 +1206,7 @@ function DeleteConfirmationModal({
             <p>{description}</p>
           </div>
           <label className="field delete-name-field">
-            <span>확인을 위해 아래 {kind === 'lesson' ? '수업 이름' : '학생 이름'}을 입력하세요.</span>
+            <span>확인을 위해 아래 {targetLabel} 이름을 입력하세요.</span>
             <strong>{targetName}</strong>
             <input
               autoFocus
@@ -3623,6 +3624,7 @@ function ScheduleLabPage({ drafts, liveLessons, students, settings, teacherNames
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(() => drafts[0]?.id ?? null)
   const [createOpen, setCreateOpen] = useState(false)
+  const [deleteDraftId, setDeleteDraftId] = useState<string | null>(null)
   const [virtualOpen, setVirtualOpen] = useState(false)
   const [publishOpen, setPublishOpen] = useState(false)
   const [compareId, setCompareId] = useState<string>('live')
@@ -3654,13 +3656,14 @@ function ScheduleLabPage({ drafts, liveLessons, students, settings, teacherNames
     document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key)
   })
   if (!draft) return <section className="lab-empty-page"><span><Beaker size={38} /></span><h2>시간표 실험실</h2><p>실제 시간표에 영향을 주지 않고 여러 조합을 만들어 비교할 수 있습니다.</p><button type="button" className="button primary" onClick={() => setCreateOpen(true)}><Plus size={16} /> 첫 시안 만들기</button>{backupLabel && <button type="button" className="button secondary" onClick={onRestore}><RotateCcw size={15} /> 직전 실제 시간표 복구</button>}{createOpen && <CreateDraftModal teacherNames={teacherNames} onClose={() => setCreateOpen(false)} onCreate={(name, source) => { const created = onCreate(name, source); setSelectedId(created.id); setCreateOpen(false) }} />}</section>
+  const draftToDelete = drafts.find((item) => item.id === deleteDraftId)
   const editLesson = draft.lessons.find((lesson) => lesson.id === lessonEditor?.lessonId)
   return <section className="schedule-lab-page">
     <header className="lab-page-header"><div><span className="lab-watermark"><Beaker size={17} /> 연습용 시간표</span><h2>시간표 실험실</h2><p>여기서 변경해도 실제 수업·출석·결제에는 영향을 주지 않습니다.</p></div><div>{backupLabel && <button type="button" className="button secondary" onClick={onRestore}><RotateCcw size={15} /> 직전 실제 시간표 복구</button>}<button type="button" className="button secondary" onClick={() => setCreateOpen(true)}><Plus size={15} /> 새 시안</button><button type="button" className="button primary" onClick={() => setPublishOpen(true)}>실제 시간표로 반영</button></div></header>
     <div className="lab-layout">
       <aside className="lab-draft-sidebar"><header><strong>저장된 시안</strong><span>{drafts.length}</span></header>{drafts.map((item) => <button type="button" key={item.id} className={item.id === draft.id ? 'active' : ''} onClick={() => { setSelectedId(item.id); undoRef.current = []; setCanUndo(false) }}><span><strong>{item.name}</strong><small>수업 {item.lessons.length}개</small></span>{item.id === draft.id && <Check size={14} />}</button>)}</aside>
       <div className="lab-workspace">
-        <div className="lab-workspace-toolbar"><div><input value={draft.name} onChange={(event) => updateDraft({ name: event.target.value })} aria-label="시안 이름" /></div><div>{canUndo && <button type="button" onClick={undo} title="Ctrl/⌘+Z"><RotateCcw size={14} /> 되돌리기</button>}<button type="button" onClick={() => setVirtualOpen(true)}><UserPlus size={14} /> 가상 학생</button><button type="button" onClick={() => setLessonEditor({ weekday: getTodayWeekday() })}><Plus size={14} /> 수업 추가</button><button type="button" className="danger" onClick={() => { if (window.confirm(`${draft.name} 시안을 삭제할까요?`)) onDeleteDraft(draft) }}><Trash2 size={14} /></button></div></div>
+        <div className="lab-workspace-toolbar"><div><input value={draft.name} onChange={(event) => updateDraft({ name: event.target.value })} aria-label="시안 이름" /></div><div>{canUndo && <button type="button" onClick={undo} title="Ctrl/⌘+Z"><RotateCcw size={14} /> 되돌리기</button>}<button type="button" onClick={() => setVirtualOpen(true)}><UserPlus size={14} /> 가상 학생</button><button type="button" onClick={() => setLessonEditor({ weekday: getTodayWeekday() })}><Plus size={14} /> 수업 추가</button><button type="button" className="danger" aria-label="시안 삭제" title="시안 삭제" onClick={() => setDeleteDraftId(draft.id)}><Trash2 size={14} /></button></div></div>
         <div className="lab-teacher-tabs"><button type="button" className={teacherFilter === 'all' ? 'active' : ''} onClick={() => setTeacherFilter('all')}>전체</button>{TEACHERS.map((teacher) => <button type="button" className={teacherFilter === teacher.id ? 'active' : ''} key={teacher.id} onClick={() => setTeacherFilter(teacher.id)}>{teacherNames[teacher.index]}</button>)}</div>
         <div className="settings-time-range lab-display-range" role="group" aria-label="실험실 표시 시간">
           <span className="settings-label">보이는 시간</span>
@@ -3689,6 +3692,19 @@ function ScheduleLabPage({ drafts, liveLessons, students, settings, teacherNames
       </div>
     </div>
     {createOpen && <CreateDraftModal teacherNames={teacherNames} onClose={() => setCreateOpen(false)} onCreate={(name, source) => { const created = onCreate(name, source); setSelectedId(created.id); setCreateOpen(false) }} />}
+    {draftToDelete && (
+      <DeleteConfirmationModal key={`${draftToDelete.id}:${draftToDelete.name}`} kind="draft"
+        targetName={draftToDelete.name.trim() || '이름 없는 시안'}
+        description="이 시안의 수업과 가상 학생이 모든 기기의 실험실에서 삭제됩니다."
+        onBack={() => setDeleteDraftId(null)}
+        onConfirm={() => {
+          onDeleteDraft(draftToDelete)
+          setDeleteDraftId(null)
+          undoRef.current = []
+          setCanUndo(false)
+        }}
+      />
+    )}
     {virtualOpen && <VirtualStudentModal onClose={() => setVirtualOpen(false)} onSave={(student) => { updateDraft({ virtualStudents: [...draft.virtualStudents, student] }); setVirtualOpen(false) }} />}
     {publishOpen && <PublishDraftModal draft={draft} students={students} conflicts={conflicts} activeTeacherId={activeTeacherId} teacherNames={teacherNames} onClose={() => setPublishOpen(false)} onPublish={(mode, teacherId, ids) => { if (onPublish(draft, mode, teacherId, ids)) setPublishOpen(false) }} />}
     {lessonEditor && <LessonModal key={lessonEditor.lessonId ?? `lab-new-${lessonEditor.weekday}`} lesson={editLesson} students={allStudents} lessons={draft.lessons} presetWeekday={lessonEditor.weekday} teacherId={teacherFilter === 'all' ? activeTeacherId : teacherFilter} transportEnabled={settings.transportEnabled} onClose={() => setLessonEditor(null)} onSave={(saved, keepOpen) => { pushUndo(); const savedMap = new Map(saved.map((lesson) => [lesson.id, lesson])); updateDraft({ lessons: [...draft.lessons.map((lesson) => savedMap.get(lesson.id) ?? lesson), ...saved.filter((lesson) => !draft.lessons.some((item) => item.id === lesson.id))] }); if (!keepOpen) setLessonEditor(null) }} onDelete={(lessonId, keepOpen) => { pushUndo(); updateDraft({ lessons: draft.lessons.filter((lesson) => lesson.id !== lessonId) }); if (!keepOpen) setLessonEditor(null) }} />}
