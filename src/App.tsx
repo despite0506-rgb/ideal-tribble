@@ -504,7 +504,10 @@ function Timeline({
       <div className="timeline-body" style={{ height }}>
         <div className="time-axis">
           {timeTicks.map((minute) => (
-            <span className={minute % 60 === 0 ? 'is-hour' : 'is-half-hour'} key={minute} style={{ top: (minute - start) * pixelsPerMinute }}>
+            <span className={minute % 60 === 0 ? 'is-hour' : 'is-half-hour'} key={minute} style={{
+              top: (minute - start) * pixelsPerMinute,
+              transform: minute === start ? 'none' : minute === end ? 'translateY(-100%)' : undefined,
+            }}>
               {minutesToTime(minute)}
             </span>
           ))}
