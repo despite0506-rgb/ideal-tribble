@@ -2762,78 +2762,95 @@ body.sidebar-resizing {
   font-size: 9px;
 }
 
-.student-lesson-list {
-  display: grid;
-  gap: 7px;
-  padding: 10px;
+.student-schedule-card {
+  grid-column: 1 / -1;
 }
 
-.student-lesson-list > button {
+.student-mini-scroll {
+  overflow-x: auto;
+}
+
+.student-mini-timetable {
+  min-width: var(--mini-min-width);
+  padding-block-end: 14px;
+}
+
+.student-mini-header,
+.student-mini-body {
   display: grid;
-  grid-template-columns: 35px minmax(120px, 1fr) auto auto 20px;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  min-height: 60px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  color: var(--text);
+  grid-template-columns: 42px repeat(var(--mini-days), minmax(0, 1fr));
+}
+
+.student-mini-header {
   background: var(--surface-subtle);
-  cursor: pointer;
-  text-align: left;
+  border-bottom: 1px solid var(--border);
 }
 
-.student-lesson-list > button:hover {
-  border-color: #abcac3;
-  background: var(--brand-soft);
-}
-
-.student-lesson-list > button.without-transport {
-  grid-template-columns: 35px minmax(120px, 1fr) auto 20px;
-}
-
-.student-lesson-list > button > svg:last-child {
-  grid-column: -2 / -1;
-}
-
-.student-lesson-day {
-  display: grid;
-  width: 31px;
-  height: 31px;
-  place-items: center;
-  border-radius: 9px;
-  color: var(--brand);
-  background: #fff;
+.student-mini-header > * {
+  padding: 7px 0;
+  color: var(--text-muted);
   font-size: 11px;
-  font-weight: 800;
-  box-shadow: var(--shadow-sm);
+  text-align: center;
 }
 
-.student-lesson-main {
-  display: grid;
+.student-mini-axis,
+.student-mini-day {
+  position: relative;
   min-width: 0;
-  gap: 4px;
+  border-inline-end: 1px solid var(--border);
 }
 
-.student-lesson-main strong,
-.student-lesson-main small {
+.student-mini-axis {
+  background: var(--surface-subtle);
+}
+
+.student-mini-axis > span {
+  position: absolute;
+  right: 5px;
+  color: var(--text-muted);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-50%);
+}
+
+.student-mini-axis > span:first-child {
+  transform: none;
+}
+
+.student-mini-lesson {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  overflow: hidden;
+  padding: 2px 3px;
+  border: 1px solid var(--mini-lesson-color);
+  border-radius: 4px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--mini-lesson-color) 27%, white);
+  text-align: left;
+  cursor: pointer;
+}
+
+.student-mini-lesson strong,
+.student-mini-lesson small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.student-lesson-main strong { font-size: 12px; }
-.student-lesson-main small { color: var(--text-muted); font-size: 9px; }
+.student-mini-lesson strong { font-size: 11px; }
+.student-mini-lesson small { font-size: 9px; }
 
-.student-group-badge {
-  padding: 4px 7px;
-  border-radius: 999px;
-  color: #65459c;
-  background: var(--purple-soft);
-  font-size: 8px;
-  font-weight: 800;
-  white-space: nowrap;
+.student-mini-lesson.is-conflicting {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.student-mini-lesson:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
 }
 
 .copy-feedback {
@@ -4816,8 +4833,6 @@ button.selected-student-chip {
   .learning-form textarea { grid-column: 1 / -1; }
   .learning-form > button { grid-column: 1 / -1; }
   .feedback-form { grid-template-columns: 1fr; }
-  .student-lesson-list > button { grid-template-columns: 35px minmax(0, 1fr) auto 18px; }
-  .student-lesson-list .ride-pills { display: none; }
   .lesson-student-results { grid-template-columns: 1fr; }
   .group-weekday-time-row {
     grid-template-columns: 34px minmax(0, 1fr) 14px minmax(0, 1fr);
@@ -5282,18 +5297,5 @@ button.selected-student-chip {
   margin: 8px 12px;
   color: var(--danger);
   font-size: 12px;
-  font-weight: 700;
-}
-
-.student-lesson-list > button.is-conflicting {
-  border-color: #e4b6b6;
-  background: var(--danger-soft);
-}
-
-.student-conflict-label {
-  display: inline-block;
-  margin-inline-start: 5px;
-  color: var(--danger);
-  font-size: 10px;
   font-weight: 700;
 }

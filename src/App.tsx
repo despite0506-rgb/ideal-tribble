@@ -3807,6 +3807,65 @@ function LearningManagementCard({ student, onAdd, onDelete }: { student: Student
   )
 }
 
+function StudentMiniTimetable({ lessons, students, teacherNames, conflictingIds, onOpenLesson }: {
+  lessons: Lesson[]
+  students: Student[]
+  teacherNames: ScheduleSettings['teacherNames']
+  conflictingIds: ReadonlySet<string>
+  onOpenLesson: (lessonId: string) => void
+}) {
+  const days = WEEKDAYS.filter(({ value }) => value <= 5 || lessons.some((lesson) => lesson.weekday === value))
+  const start = Math.floor(Math.min(...lessons.map((lesson) => lesson.startMinute)) / 30) * 30
+  const end = Math.ceil(Math.max(...lessons.map((lesson) => lesson.endMinute)) / 30) * 30
+  const pixelsPerMinute = 1.2
+  const ticks = Array.from({ length: (end - start) / 30 + 1 }, (_, index) => index * 30)
+  const gridStyle = { '--mini-days': days.length, '--mini-min-width': `${42 + days.length * 78}px` } as CSSProperties
+
+  return (
+    <div className="student-mini-scroll" role="region" aria-label="개인 주간 시간표" tabIndex={0}>
+      <div className="student-mini-timetable" style={gridStyle}>
+        <div className="student-mini-header">
+          <span>시간</span>
+          {days.map((day) => <strong key={day.value} title={day.long}>{day.short}</strong>)}
+        </div>
+        <div className="student-mini-body" style={{ height: (end - start) * pixelsPerMinute }}>
+          <div className="student-mini-axis">
+            {ticks.map((offset) => <span key={offset} style={{ top: offset * pixelsPerMinute }}>{minutesToTime(start + offset)}</span>)}
+          </div>
+          {days.map((day) => (
+            <div className="student-mini-day" key={day.value} aria-label={day.long}>
+              {ticks.slice(0, -1).map((offset) => <span key={offset} className="time-grid-line" style={{ top: offset * pixelsPerMinute }} aria-hidden="true" />)}
+              {layoutLessons(lessons.filter((lesson) => lesson.weekday === day.value)).map((lesson) => {
+                const teacher = teacherNames[TEACHERS.find(({ id }) => id === lesson.teacherId)?.index ?? 0]
+                const time = `${minutesToTime(lesson.startMinute)}–${minutesToTime(lesson.endMinute)}`
+                const conflicts = conflictingIds.has(lesson.id)
+                const columnWidth = 100 / lesson.columnCount
+                const description = [day.long, time, lesson.label, teacher, conflicts ? '시간 겹침' : ''].filter(Boolean).join(' · ')
+                return (
+                  <button type="button" key={lesson.id}
+                    className={`student-mini-lesson${conflicts ? ' is-conflicting' : ''}`}
+                    style={{
+                      top: (lesson.startMinute - start) * pixelsPerMinute + 1,
+                      height: (lesson.endMinute - lesson.startMinute) * pixelsPerMinute - 2,
+                      left: `calc(${lesson.column * columnWidth}% + 1px)`,
+                      width: `calc(${columnWidth}% - 2px)`,
+                      '--mini-lesson-color': getLessonColor(lesson, students),
+                    } as CSSProperties}
+                    aria-label={description} title={description} onClick={() => onOpenLesson(lesson.id)}>
+                    <strong>{lesson.label || '수업'}</strong>
+                    <small>{teacher}</small>
+                    <small>{time}</small>
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function StudentDetail({
   student,
   lessons,
@@ -3943,25 +4002,8 @@ function StudentDetail({
           {lessons.length === 0 ? (
             <div className="detail-empty">등록된 수업이 없습니다.</div>
           ) : (
-            <div className="student-lesson-list">
-              {lessons.map((lesson) => {
-                const participant = lesson.participants.find((item) => item.studentId === student.id)
-                const teacherIndex = TEACHERS.find((teacher) => teacher.id === lesson.teacherId)?.index ?? 0
-                const people = lesson.participants
-                  .map((item) => studentById(allStudents, item.studentId)?.name)
-                  .filter(Boolean)
-                  .join(' · ')
-                return (
-                  <button type="button" className={`${transportEnabled ? '' : 'without-transport'}${conflictingLessonIds.has(lesson.id) ? ' is-conflicting' : ''}`} key={lesson.id} onClick={() => onOpenLesson(lesson.id)}>
-                    <span className="student-lesson-day">{WEEKDAYS.find((day) => day.value === lesson.weekday)?.short}</span>
-                    <span className="student-lesson-main"><strong>{lesson.label}{conflictingLessonIds.has(lesson.id) && <span className="student-conflict-label">시간 겹침</span>}</strong><small>{teacherNames[teacherIndex]} · {minutesToTime(lesson.startMinute)}–{minutesToTime(lesson.endMinute)} · {people}</small></span>
-                    {lesson.kind === 'group' && <span className="student-group-badge">그룹 {lesson.participants.length}인</span>}
-                    {transportEnabled && participant && <RidePills transport={participant.transport} compact />}
-                    <Pencil size={14} aria-hidden="true" />
-                  </button>
-                )
-              })}
-            </div>
+            <StudentMiniTimetable lessons={lessons} students={allStudents} teacherNames={teacherNames}
+              conflictingIds={conflictingLessonIds} onOpenLesson={onOpenLesson} />
           )}
         </section>
 
