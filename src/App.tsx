@@ -2540,17 +2540,17 @@ function LessonModal({
       </form>
       {errors.length > 0 && (
         <LessonWarningDialog onClose={() => setErrors([])}>
-        <ul>{errors.map(({ message, conflictingLessonId }) => (
-          <li key={conflictingLessonId ?? message}>
-            {message}
-            {conflictingLessonId && lessons.some(({ id }) => id === conflictingLessonId) && (
-              <div className="lesson-conflict-actions">
-                <button type="button" className="button secondary" onClick={() => setConflictAction({ lessonId: conflictingLessonId, mode: 'edit' })}>기존 수업 수정하기</button>
-                <button type="button" className="button secondary" onClick={() => setConflictAction({ lessonId: conflictingLessonId, mode: 'delete' })}>기존 수업 삭제하기</button>
-              </div>
-            )}
-          </li>
-        ))}</ul>
+          <ul>{errors.map(({ message, conflictingLessonId }) => (
+            <li key={conflictingLessonId ?? message}>
+              {message}
+              {conflictingLessonId && lessons.some(({ id }) => id === conflictingLessonId) && (
+                <div className="lesson-conflict-actions">
+                  <button type="button" className="button secondary" onClick={() => setConflictAction({ lessonId: conflictingLessonId, mode: 'edit' })}>기존 수업 수정하기</button>
+                  <button type="button" className="button secondary" onClick={() => setConflictAction({ lessonId: conflictingLessonId, mode: 'delete' })}>기존 수업 삭제하기</button>
+                </div>
+              )}
+            </li>
+          ))}</ul>
         </LessonWarningDialog>
       )}
     </ModalFrame>
