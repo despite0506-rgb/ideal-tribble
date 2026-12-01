@@ -4290,15 +4290,6 @@ button.selected-student-chip {
   letter-spacing: .06em;
 }
 
-.lab-layout {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: 205px minmax(0, 1fr);
-  align-items: start;
-  gap: 12px;
-}
-
-.lab-draft-sidebar,
 .lab-workspace,
 .lab-virtual-panel,
 .lab-compare-panel {
@@ -4308,15 +4299,6 @@ button.selected-student-chip {
   box-shadow: var(--shadow-sm);
 }
 
-.lab-draft-sidebar {
-  position: sticky;
-  top: 12px;
-  display: grid;
-  align-content: start;
-  overflow: hidden;
-}
-
-.lab-draft-sidebar > header,
 .lab-virtual-panel > header,
 .lab-compare-panel > header {
   display: flex;
@@ -4328,34 +4310,9 @@ button.selected-student-chip {
   border-bottom: 1px solid var(--border);
 }
 
-.lab-draft-sidebar > header strong,
 .lab-virtual-panel > header strong,
 .lab-compare-panel > header strong { font-size: 11px; }
-.lab-draft-sidebar > header span,
 .lab-virtual-panel > header span { color: var(--lab-accent); font-size: 9px; font-weight: 800; }
-
-.lab-draft-sidebar > button {
-  display: flex;
-  min-width: 0;
-  min-height: 58px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 9px 11px;
-  border: 0;
-  border-bottom: 1px solid #edf1ef;
-  color: var(--text-muted);
-  background: #fff;
-  cursor: pointer;
-  text-align: left;
-}
-
-.lab-draft-sidebar > button:last-child { border-bottom: 0; }
-.lab-draft-sidebar > button:hover { background: var(--surface-subtle); }
-.lab-draft-sidebar > button.active { color: var(--lab-accent-dark); background: var(--lab-soft); box-shadow: inset 3px 0 var(--lab-accent); }
-.lab-draft-sidebar > button > span { display: grid; min-width: 0; gap: 3px; }
-.lab-draft-sidebar > button strong { overflow: hidden; color: var(--text); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-.lab-draft-sidebar > button small { color: var(--text-light); font-size: 8px; }
 
 .lab-workspace { min-width: 0; overflow: hidden; }
 
@@ -4381,8 +4338,10 @@ button.selected-student-chip {
 }
 
 .lab-workspace-toolbar > div { display: flex; min-width: 0; align-items: center; gap: 6px; }
-.lab-workspace-toolbar input {
-  width: min(260px, 30vw);
+.lab-workspace-toolbar input,
+.lab-workspace-toolbar select {
+  min-width: 0;
+  width: min(200px, 30vw);
   min-height: 35px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
@@ -4392,6 +4351,8 @@ button.selected-student-chip {
   font-size: 12px;
   font-weight: 750;
 }
+
+.lab-workspace-toolbar select { width: min(180px, 42vw); }
 
 .lab-workspace-toolbar button,
 .lab-teacher-tabs button {
@@ -4599,7 +4560,6 @@ button.selected-student-chip {
   .schedule-settings { flex-wrap: wrap; gap: 10px 16px; }
   .hidden-lessons-note { width: 100%; margin-left: 0; }
   .student-detail-layout { grid-template-columns: 1fr; }
-  .lab-layout { grid-template-columns: 180px minmax(0, 1fr); }
   .lab-bottom-grid { grid-template-columns: 1fr; }
   .lab-workspace-toolbar { align-items: flex-start; flex-direction: column; }
   .lab-workspace-toolbar > div { width: 100%; flex-wrap: wrap; }
@@ -4627,12 +4587,6 @@ button.selected-student-chip {
     background: #f5f1ff;
     cursor: pointer;
   }
-  .lab-layout { grid-template-columns: 1fr; }
-  .lab-draft-sidebar { position: static; display: flex; overflow-x: auto; padding: 7px; }
-  .lab-draft-sidebar > header { flex: 0 0 auto; min-width: 92px; border: 0; }
-  .lab-draft-sidebar > button { min-width: 155px; min-height: 51px; border: 1px solid var(--border); border-radius: 9px; }
-  .lab-draft-sidebar > button + button { margin-left: 6px; }
-  .lab-draft-sidebar > button.active { border-color: #b8a9df; box-shadow: inset 0 -3px var(--lab-accent); }
   .mobile-bottom-nav {
     position: fixed;
     z-index: 50;
