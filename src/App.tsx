@@ -442,6 +442,12 @@ function Timeline({
   closures: HolidayClosure[]
   onMoveLesson: (lessonId: string, weekday: Weekday, startMinute: number) => void
 }) {
+  const dragging = useRef<{ lesson: Lesson; grabOffset: number } | null>(null)
+  const [dropPreview, setDropPreview] = useState<{ weekday: Weekday; startMinute: number; endMinute: number } | null>(null)
+  const clearDrag = () => {
+    dragging.current = null
+    setDropPreview(null)
+  }
   const columns = getScheduleColumns(settings.weekendMode)
   const start = settings.startMinute
   const end = settings.endMinute
@@ -452,7 +458,23 @@ function Timeline({
     : visibleMinutes
   const height = layoutMinutes * basePixelsPerMinute
   const pixelsPerMinute = height / visibleMinutes
-  const timeTicks = Array.from({ length: Math.floor((end - start) / 30) + 1 }, (_, index) => start + index * 30)
+  const firstTick = Math.ceil(start / 30) * 30
+  const timeTicks = Array.from({ length: Math.floor((end - firstTick) / 30) + 1 }, (_, index) => firstTick + index * 30)
+
+  const getDropTime = (event: ReactDragEvent<HTMLDivElement>, weekdays: Weekday[]) => {
+    const source = dragging.current
+    if (!source) return null
+    const { lesson, grabOffset } = source
+    const duration = lesson.endMinute - lesson.startMinute
+    const columnTop = event.currentTarget.getBoundingClientRect().top
+    const rawMinute = start + (event.clientY - columnTop - grabOffset) / pixelsPerMinute
+    const earliest = Math.ceil(start / 10) * 10
+    const latest = Math.floor(Math.min(end - 10, 1440 - duration) / 10) * 10
+    if (latest < earliest) return null
+    const startMinute = Math.max(earliest, Math.min(latest, Math.round(rawMinute / 10) * 10))
+    const weekday = weekdays.includes(lesson.weekday) ? lesson.weekday : weekdays[0] ?? 1
+    return { weekday, startMinute, endMinute: startMinute + duration }
+  }
   const today = getTodayWeekday()
   const gridStyle = {
     '--day-count': columns.length,
@@ -500,19 +522,31 @@ function Timeline({
               <div
                 className={`day-column${column.weekdays.includes(today) ? ' is-today' : ''}${holidayWeekdays.size ? ' is-holiday' : ''}`}
                 key={column.key}
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={(event: ReactDragEvent<HTMLDivElement>) => {
+                onDragOver={(event) => {
+                  const next = getDropTime(event, column.weekdays)
+                  if (!next) return
                   event.preventDefault()
-                  const lessonId = event.dataTransfer.getData('text/lesson-id')
-                  if (!lessonId) return
-                  const rect = event.currentTarget.getBoundingClientRect()
-                  const rawMinute = start + (event.clientY - rect.top) / pixelsPerMinute
-                  const snapped = Math.max(start, Math.min(end - 10, Math.round(rawMinute / 10) * 10))
-                  onMoveLesson(lessonId, column.weekdays[0] ?? 1, snapped)
+                  event.dataTransfer.dropEffect = 'move'
+                  setDropPreview((current) => current?.weekday === next.weekday && current.startMinute === next.startMinute ? current : next)
+                }}
+                onDragLeave={(event) => {
+                  if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+                    setDropPreview((current) => current && column.weekdays.includes(current.weekday) ? null : current)
+                  }
+                }}
+                onDrop={(event) => {
+                  const source = dragging.current
+                  const target = getDropTime(event, column.weekdays)
+                  if (!source || !target) return
+                  event.preventDefault()
+                  clearDrag()
+                  if (target.weekday !== source.lesson.weekday || target.startMinute !== source.lesson.startMinute) {
+                    onMoveLesson(source.lesson.id, target.weekday, target.startMinute)
+                  }
                 }}
               >
                 {holidayWeekdays.size > 0 && <div className="holiday-column-overlay"><CalendarDays size={18} /><strong>공휴일 휴강</strong></div>}
-                {timeTicks.slice(0, -1).map((minute) => (
+                {timeTicks.filter((minute) => minute < end).map((minute) => (
                   <span
                     className={`time-grid-line${minute % 60 === 0 ? ' is-hour' : ' is-half-hour'}`}
                     key={minute}
@@ -520,6 +554,14 @@ function Timeline({
                     aria-hidden="true"
                   />
                 ))}
+                {dropPreview && column.weekdays.includes(dropPreview.weekday) && (
+                  <div className="timeline-drop-preview" aria-hidden="true" style={{
+                    top: (dropPreview.startMinute - start) * pixelsPerMinute,
+                    height: (Math.min(end, dropPreview.endMinute) - dropPreview.startMinute) * pixelsPerMinute,
+                  }}>
+                    <span>{minutesToTime(dropPreview.startMinute)}–{minutesToTime(dropPreview.endMinute)}</span>
+                  </div>
+                )}
                 {dayLessons.map((lesson) => {
                   const width = 100 / lesson.columnCount
                   const lessonColor = getLessonColor(lesson, students)
@@ -542,7 +584,16 @@ function Timeline({
                       key={lesson.id}
                       aria-label={lessonAriaLabel(lesson, students, settings.transportEnabled)}
                       draggable
-                      onDragStart={(event) => { event.dataTransfer.setData('text/lesson-id', lesson.id); event.dataTransfer.effectAllowed = 'move' }}
+                      onDragStart={(event) => {
+                        const cardTop = event.currentTarget.getBoundingClientRect().top
+                        dragging.current = {
+                          lesson,
+                          grabOffset: event.clientY - cardTop + 3 + (clippedStart - lesson.startMinute) * pixelsPerMinute,
+                        }
+                        event.dataTransfer.setData('text/lesson-id', lesson.id)
+                        event.dataTransfer.effectAllowed = 'move'
+                      }}
+                      onDragEnd={clearDrag}
                     >
                       <LessonCardContent
                         lesson={lesson}
