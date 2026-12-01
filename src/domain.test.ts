@@ -380,6 +380,18 @@ describe('요일별 수업 수정', () => {
     }
   })
 
+  it('수업명과 기존 묶음이 달라도 같은 시간과 명단이면 모든 요일을 함께 표시한다', () => {
+    const monday = { ...lesson('mon', ['a', 'b'], 640, 760, 1), label: '월 수업', groupSeriesId: 'group-a' }
+    const tuesday = { ...lesson('tue', ['a', 'b'], 630, 750, 2), label: '화 수업', groupSeriesId: 'group-a' }
+    const thursday = { ...lesson('thu', ['b', 'a'], 630, 750, 4), label: '목 수업', groupSeriesId: 'group-b' }
+    const friday = { ...lesson('fri', ['a', 'b'], 630, 750, 5), label: '금 수업', groupSeriesId: 'group-b' }
+    const differentRoster = lesson('other', ['a', 'c'], 630, 750, 3)
+    const lessons = [friday, thursday, differentRoster, tuesday, monday]
+    for (const day of [monday, tuesday, thursday, friday]) {
+      expect(getLessonWeekdays(day, lessons)).toEqual([monday, tuesday, thursday, friday])
+    }
+  })
+
   it('시간이 다른 금요일 수업은 기존 수업을 연결할 후보로 남긴다', () => {
     const tuesday = { ...lesson('tue', ['a'], 630, 750, 2), individualSeriesId: 'series-a' }
     const friday = { ...lesson('fri', ['a'], 660, 780, 5), individualSeriesId: 'series-b' }

@@ -1822,6 +1822,7 @@ type AttendanceDraft = {
 
 function AttendanceModal({
   lesson,
+  weeklyLessons,
   students,
   records,
   sessions,
@@ -1833,6 +1834,7 @@ function AttendanceModal({
   onCopy,
 }: {
   lesson: Lesson
+  weeklyLessons: Lesson[]
   students: Student[]
   records: AttendanceRecord[]
   sessions: AttendanceSession[]
@@ -1957,6 +1959,15 @@ function AttendanceModal({
               <small>{savedSessionForDate ? `${koreanDateLabel(date)} 저장됨` : `${koreanDateLabel(date)} 미저장`}</small>
             </label>
           </section>
+          {weeklyLessons.length > 1 && (
+            <div className="group-schedule-chips" aria-label="주간 수업 일정">
+              {weeklyLessons.map((item) => (
+                <span key={item.id}>
+                  {WEEKDAYS.find(({ value }) => value === item.weekday)?.long} {minutesToTime(item.startMinute)}–{minutesToTime(item.endMinute)}
+                </span>
+              ))}
+            </div>
+          )}
           {timeError && <p className="form-error attendance-time-error">{timeError}</p>}
 
           <div className="attendance-check-toolbar">
@@ -5661,6 +5672,7 @@ export default function App() {
         <AttendanceModal
           key={activeAttendanceLesson.id}
           lesson={activeAttendanceLesson}
+          weeklyLessons={getLessonWeekdays(activeAttendanceLesson, appState.lessons)}
           students={appState.students}
           records={appState.attendanceRecords}
           sessions={appState.attendanceSessions}

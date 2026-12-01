@@ -115,43 +115,28 @@ export function getSeparateLessonWeekdays(lesson: Lesson, lessons: Lesson[]): Le
 }
 
 export function getLessonWeekdays(lesson: Lesson, lessons: Lesson[]): Lesson[] {
-  const id = lessonSeriesId(lesson)
-  const related = lessons.filter((candidate) => {
-    if (!sameLessonType(lesson, candidate)) return false
-    const candidateId = lessonSeriesId(candidate)
-    if (id || candidateId) return id === candidateId
-    if (lesson.kind === 'group') return candidate.id === lesson.id
-    // Older multi-day registrations assigned the same creation timestamp to each day.
-    return Boolean(lesson.createdAt) && candidate.createdAt === lesson.createdAt
-      && candidate.label === lesson.label && sameLessonRoster(lesson, candidate)
-  })
+  const candidates = lessons.filter((candidate) => sameLessonType(lesson, candidate))
+  const related = [lesson]
+  const visited = new Set([lesson.id])
   const byDay = new Map<Weekday, Lesson>([[lesson.weekday, lesson]])
-  for (const candidate of related) {
-    if (!byDay.has(candidate.weekday)) byDay.set(candidate.weekday, candidate)
-  }
 
-  const exactMatch = (a: Lesson, b: Lesson) => sameLessonType(a, b) && sameLessonRoster(a, b)
-    && a.label.trim() === b.label.trim() && a.startMinute === b.startMinute && a.endMinute === b.endMinute
-  const standaloneDays = getSeparateLessonWeekdays(lesson, lessons)
-  const matchingSeries = new Set(lessons.filter((candidate) => exactMatch(lesson, candidate))
-    .map(lessonSeriesId).filter((candidateId): candidateId is string => Boolean(candidateId)
-      && lessons.filter((candidate) => sameLessonType(lesson, candidate) && lessonSeriesId(candidate) === candidateId).length > 1))
-  if (byDay.size === 1 && matchingSeries.size === 1) {
-    const [matchingId] = matchingSeries
-    const series = lessons.filter((candidate) => sameLessonType(lesson, candidate) && lessonSeriesId(candidate) === matchingId)
-    if (!series.some((candidate) => candidate.weekday === lesson.weekday)) {
-      for (const candidate of series) {
-        if (!byDay.has(candidate.weekday)) byDay.set(candidate.weekday, candidate)
-      }
-    }
-  }
-  if (matchingSeries.size < 2) {
-    const linkedDays = [...byDay.values()]
-    const matchingDays = standaloneDays.filter((candidate) => linkedDays.some((item) => exactMatch(item, candidate)))
-    for (const candidate of matchingDays) {
-      if (!byDay.has(candidate.weekday) && matchingDays.filter((item) => item.weekday === candidate.weekday).length === 1) {
-        byDay.set(candidate.weekday, candidate)
-      }
+  for (const current of related) {
+    const seriesId = lessonSeriesId(current)
+    for (const candidate of candidates) {
+      if (visited.has(candidate.id)) continue
+      const candidateSeriesId = lessonSeriesId(candidate)
+      const sameSeries = seriesId !== undefined && seriesId === candidateSeriesId
+      const sameRoster = sameLessonRoster(current, candidate)
+      const sameTime = current.weekday !== candidate.weekday
+        && current.startMinute === candidate.startMinute && current.endMinute === candidate.endMinute
+      // Older individual registrations shared a creation timestamp across weekdays.
+      const legacySeries = current.kind === 'individual' && !seriesId && !candidateSeriesId
+        && Boolean(current.createdAt) && current.createdAt === candidate.createdAt && current.label === candidate.label
+      if (!sameSeries && !(sameRoster && (sameTime || legacySeries))) continue
+
+      visited.add(candidate.id)
+      related.push(candidate)
+      if (!byDay.has(candidate.weekday)) byDay.set(candidate.weekday, candidate)
     }
   }
   return [...byDay.values()].sort((a, b) => a.weekday - b.weekday)
