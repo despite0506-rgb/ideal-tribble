@@ -2081,6 +2081,30 @@ function MergeLessonsModal({
   )
 }
 
+function LessonWarningDialog({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = dialogRef.current
+    dialog?.showModal()
+    return () => dialog?.close()
+  }, [])
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="lesson-warning-dialog"
+      role="alertdialog"
+      aria-labelledby="lesson-warning-title"
+      onKeyDown={(event) => { if (event.key === 'Escape') event.stopPropagation() }}
+      onCancel={(event) => { event.preventDefault(); onClose() }}
+    >
+      <h2 id="lesson-warning-title"><TriangleAlert size={19} aria-hidden="true" /> 저장하기 전에 확인해 주세요.</h2>
+      {children}
+      <footer><button type="button" className="button primary" autoFocus onClick={onClose}>확인</button></footer>
+    </dialog>
+  )
+}
+
 function LessonModal({
   lesson,
   templateLesson,
@@ -2329,22 +2353,6 @@ function LessonModal({
     <ModalFrame title={lesson ? '수업 정보 수정' : templateLesson ? '복사한 수업 붙여넣기' : '새 수업 등록'} eyebrow="주간 시간표" onClose={onClose} wide>
       <form onSubmit={submit}>
         <div className="modal-body">
-          {errors.length > 0 && (
-            <div className="form-error" role="alert">
-              <strong>저장하기 전에 확인해 주세요.</strong>
-              <ul>{errors.map(({ message, conflictingLessonId }) => (
-                <li key={conflictingLessonId ?? message}>
-                  {message}
-                  {conflictingLessonId && lessons.some(({ id }) => id === conflictingLessonId) && (
-                    <div className="lesson-conflict-actions">
-                      <button type="button" className="button secondary" onClick={() => setConflictAction({ lessonId: conflictingLessonId, mode: 'edit' })}>기존 수업 수정하기</button>
-                      <button type="button" className="button secondary" onClick={() => setConflictAction({ lessonId: conflictingLessonId, mode: 'delete' })}>기존 수업 삭제하기</button>
-                    </div>
-                  )}
-                </li>
-              ))}</ul>
-            </div>
-          )}
           <fieldset className="segmented-field">
             <legend>수업 유형</legend>
             <div className="segmented-control">
@@ -2530,6 +2538,21 @@ function LessonModal({
           <button type="submit" className="button primary">{lesson ? '변경 저장' : '수업 등록'}</button>
         </footer>
       </form>
+      {errors.length > 0 && (
+        <LessonWarningDialog onClose={() => setErrors([])}>
+        <ul>{errors.map(({ message, conflictingLessonId }) => (
+          <li key={conflictingLessonId ?? message}>
+            {message}
+            {conflictingLessonId && lessons.some(({ id }) => id === conflictingLessonId) && (
+              <div className="lesson-conflict-actions">
+                <button type="button" className="button secondary" onClick={() => setConflictAction({ lessonId: conflictingLessonId, mode: 'edit' })}>기존 수업 수정하기</button>
+                <button type="button" className="button secondary" onClick={() => setConflictAction({ lessonId: conflictingLessonId, mode: 'delete' })}>기존 수업 삭제하기</button>
+              </div>
+            )}
+          </li>
+        ))}</ul>
+        </LessonWarningDialog>
+      )}
     </ModalFrame>
   )
 }
