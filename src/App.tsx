@@ -843,7 +843,7 @@ function StudentQuickLinks({
   return (
     <section className={`student-quick-panel${gradeColors ? ' student-grade-colors' : ''}`} aria-labelledby="student-quick-title">
       <header>
-        <div><span className="eyebrow">STUDENT PAGES</span><h2 id="student-quick-title">{title}</h2></div>
+        <h2 id="student-quick-title">{title}</h2>
         <div className="student-quick-actions">
           <div className="student-highlight-buttons" role="group" aria-label="선생님별 색상 표시">
             {TEACHERS.map(({ id, index }) => (
@@ -5284,7 +5284,6 @@ export default function App() {
         <header className={view === 'lab' ? 'topbar lab-topbar' : 'topbar'}>
           <div className="mobile-brand"><span>{scheduleSettings.academyName.trim().slice(0, 1) || '학'}</span><strong>{scheduleSettings.academyName}</strong></div>
           <div className="topbar-title">
-            {view !== 'lab' && <span className="eyebrow">ACADEMY SCHEDULE</span>}
             <h1>{view === 'schedule'
               ? (selectedStudent ? `${selectedStudent.name} · ${activeTeacherName}` : `${activeTeacherName} 시간표`)
               : view === 'lab' ? '실험실'
@@ -5293,14 +5292,12 @@ export default function App() {
                 : view === 'attendance' ? '월별 출석 관리'
                   : view === 'payments' ? '월별 결제 관리'
                   : view === 'student' ? `${detailStudent?.name ?? ''} 학생 페이지` : '학생 관리'}</h1>
-            <p>{view === 'schedule'
-              ? (scheduleSettings.transportEnabled ? '매주 반복되는 수업과 차량 이용을 한눈에 확인하세요.' : '매주 반복되는 수업을 한눈에 확인하세요.')
-              : view === 'lab' ? '시안을 수정해도 실제 시간표에는 반영되지 않습니다.'
+            {view !== 'schedule' && <p>{view === 'lab' ? '시안을 수정해도 실제 시간표에는 반영되지 않습니다.'
               : view === 'groups'
                 ? '그룹 일정과 참여 인원을 한곳에서 관리하세요.'
                 : view === 'attendance' ? '전체 원생의 월별 출결 현황과 미체크 수업을 확인하세요.'
                   : view === 'payments' ? '학생별 납부 여부와 결제금액, 결제일을 관리하세요.'
-                  : view === 'student' ? '수업 현황과 피드백, Notion 연결을 관리하세요.' : '학생 정보와 개인별 수업 현황을 관리하세요.'}</p>
+                  : view === 'student' ? '수업 현황과 피드백, Notion 연결을 관리하세요.' : '학생 정보와 개인별 수업 현황을 관리하세요.'}</p>}
           </div>
           <button type="button" className="mobile-lab-button" onClick={() => setView(view === 'lab' ? 'schedule' : 'lab')} aria-label={view === 'lab' ? '실제 시간표로 돌아가기' : '실험실 열기'}><Beaker size={17} /></button>
           <label className="mobile-teacher-select"><span className="sr-only">선생님 시간표</span><select value={activeTeacherId} onChange={(event) => { setActiveTeacherId(event.target.value as TeacherId); setView('schedule') }}>{TEACHERS.map((teacher) => <option value={teacher.id} key={teacher.id}>{scheduleSettings.teacherNames[teacher.index]}</option>)}</select></label>
