@@ -1312,7 +1312,7 @@ body.sidebar-resizing {
   place-items: center;
   border-right: 1px solid var(--border);
   color: var(--text-light);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 750;
   text-transform: uppercase;
 }
@@ -1328,7 +1328,7 @@ body.sidebar-resizing {
   color: var(--text-muted);
   background: transparent;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
 }
 
@@ -1351,7 +1351,7 @@ body.sidebar-resizing {
   border-radius: 999px;
   color: #fff;
   background: var(--brand);
-  font-size: 7px;
+  font-size: 9px;
 }
 
 .timeline-body {
@@ -1445,6 +1445,7 @@ body.sidebar-resizing {
   position: absolute;
   z-index: 2;
   display: block;
+  container-type: inline-size;
   overflow: hidden;
   padding: 6px 7px;
   border: 0;
@@ -1588,28 +1589,28 @@ body.sidebar-resizing {
   font-size: 7px;
 }
 
-.lesson-card[style*="height: 34"] .lesson-rides {
-  display: none;
+.lesson-card .lesson-time { font-size: clamp(8px, 10cqw, 11px); }
+
+.lesson-card .lesson-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: clamp(10px, 10cqw, 15px);
 }
 
-.lesson-card[style*="height: 34"] {
-  padding: 3px 5px;
-}
-
-.lesson-card[style*="height: 34"] .lesson-title {
+.lesson-card .lesson-people { font-size: clamp(9px, 10cqw, 12px); }
+.lesson-card.is-short { padding: 2px 5px; }
+.lesson-card.is-short .lesson-rides { display: none; }
+.lesson-card.is-short .lesson-title {
+  display: block;
   margin-top: 1px;
-  font-size: 8px;
-  line-height: 1.05;
+  font-size: 10px;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-
-.lesson-card[style*="height: 34"] .lesson-people {
-  margin-top: 1px;
-  font-size: 8px;
-}
-
-.lesson-card[style*="height: 34"] .lesson-people > span {
-  padding: 0 3px;
-}
+.lesson-card.is-short .lesson-people { margin-top: 1px; font-size: 9px; }
+.lesson-card.is-short .lesson-people > span { padding-inline: 3px; }
 
 .mobile-schedule {
   display: none;
@@ -1654,7 +1655,7 @@ body.sidebar-resizing {
 
 .lesson-list-day h3 {
   margin: 0;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .lesson-list-day > header > span {
@@ -1704,8 +1705,8 @@ body.sidebar-resizing {
 }
 
 .lesson-list-card .lesson-time { font-size: 11px; }
-.lesson-list-card .lesson-title { margin-top: 5px; font-size: 13px; }
-.lesson-list-card .lesson-people { margin-top: 4px; font-size: 12px; }
+.lesson-list-card .lesson-title { margin-top: 5px; font-size: 16px; }
+.lesson-list-card .lesson-people { margin-top: 4px; font-size: 13px; }
 .lesson-list-card .lesson-rides { display: flex; margin-top: 8px; }
 .lesson-list-card .ride-pills-compact .ride-pill { min-height: 20px; padding: 2px 6px; font-size: 8px; }
 

@@ -565,9 +565,10 @@ function Timeline({
                   const lessonColor = timetableLessonColor(lesson, students, settings.studentGradeColors)
                   const clippedStart = Math.max(lesson.startMinute, start)
                   const clippedEnd = Math.min(lesson.endMinute, end)
+                  const cardHeight = (clippedEnd - clippedStart) * pixelsPerMinute
                   const cardStyle = {
                     top: (clippedStart - start) * pixelsPerMinute,
-                    height: (clippedEnd - clippedStart) * pixelsPerMinute,
+                    height: cardHeight,
                     left: `${lesson.column * width}%`,
                     width: `${width}%`,
                     '--lesson-color': lessonColor,
@@ -576,7 +577,7 @@ function Timeline({
                   return (
                     <button
                       type="button"
-                      className={`lesson-card ${lesson.kind}`}
+                      className={`lesson-card ${lesson.kind}${cardHeight < 48 ? ' is-short' : ''}`}
                       style={cardStyle}
                       onClick={() => onOpenLesson(lesson.id)}
                       key={lesson.id}
