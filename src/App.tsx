@@ -4437,7 +4437,7 @@ export default function App() {
   const [gradeColorsOpen, setGradeColorsOpen] = useState(false)
   const [studentSubjectsModalOpen, setStudentSubjectsModalOpen] = useState(false)
   const [nameSettingsOpen, setNameSettingsOpen] = useState(false)
-  const [weeklyRecordsExpanded, setWeeklyRecordsExpanded] = useState(false)
+  const [weeklyRecordsExpanded, setWeeklyRecordsExpanded] = useState(true)
   const [operationsWeekStart, setOperationsWeekStart] = useState(() => weekStartValue())
   const [notice, setNotice] = useState('')
   const cloud = useCloudSync({ appState, setAppState, scheduleSettings, setScheduleSettings })
