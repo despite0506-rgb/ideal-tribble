@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "학원 시간표",
+  "short_name": "시간표",
+  "description": "학생별 수업과 출석을 관리하는 학원 시간표",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#146c63",
+  "background_color": "#ffffff",
+  "icons": [
+    { "src": "./icons/timetable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "./icons/timetable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
