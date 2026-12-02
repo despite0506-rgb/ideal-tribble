@@ -1083,9 +1083,11 @@ function HolidayClosureModal({ closures, onClose, onAdd, onDelete }: { closures:
 }
 
 function WeeklyOperationsPanel({
-  weekStart, currentWeekStart, memo, previousMemo, todos, absences, makeups, closures, students,
+  expanded, onToggle, weekStart, currentWeekStart, memo, previousMemo, todos, absences, makeups, closures, students,
   onChangeWeek, onSaveMemo, onAddTodo, onToggleTodo, onDeleteTodo, onUpdateMakeup, onAddHoliday, onDeleteHoliday,
 }: {
+  expanded: boolean
+  onToggle: () => void
   weekStart: string
   currentWeekStart: string
   memo?: WeeklyMemo
@@ -1137,8 +1139,13 @@ function WeeklyOperationsPanel({
     .sort((a, b) => (a.scheduledDate ?? '9999').localeCompare(b.scheduledDate ?? '9999') || a.absenceDate.localeCompare(b.absenceDate))
   return (
     <section className="weekly-operations-panel">
-      <header>
-        <div className="weekly-operations-title"><ClipboardCheck size={20} /><span><strong>{weekLabel} 기록</strong><small>{koreanDateLabel(weekStart)}–{koreanDateLabel(shiftDateValue(weekStart, 6))}</small></span></div>
+      <button type="button" className="weekly-operations-title" aria-expanded={expanded} aria-controls="weekly-record-content" onClick={onToggle}>
+        <ClipboardCheck size={16} aria-hidden="true" />
+        <strong>{weekLabel} 기록</strong>
+        <small>{koreanDateLabel(weekStart)}–{koreanDateLabel(shiftDateValue(weekStart, 6))}</small>
+        {expanded ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
+      </button>
+      <div id="weekly-record-content" hidden={!expanded}>
         <div className="weekly-operations-actions">
           <div className="weekly-week-nav" aria-label="주간 기록 이동">
             <button type="button" onClick={() => changeWeek(shiftDateValue(weekStart, -7))} aria-label="이전 주"><ChevronLeft size={14} /></button>
@@ -1148,69 +1155,69 @@ function WeeklyOperationsPanel({
           <button type="button" className="button secondary" disabled={!canImport} onClick={() => editNotes(importedNotes)}><Copy size={14} /> 지난주 기록 불러오기</button>
           <button type="button" className="button secondary" onClick={() => setHolidayOpen(true)}><CalendarDays size={14} /> 공휴일 일괄 휴강</button>
         </div>
-      </header>
-      <div className="weekly-operations-grid">
-        <div className="weekly-note-editor">
-          <h3><BookOpen size={16} /> 학교 진도</h3>
-          <textarea aria-label="학교 진도" value={notes.schoolProgress} onChange={(event) => editNotes({ ...notes, schoolProgress: event.target.value })} placeholder="학교나 학년별 단원, 시험 범위를 기록하세요." rows={4} />
+        <div className="weekly-operations-grid">
+          <div className="weekly-note-editor">
+            <h3><BookOpen size={16} /> 학교 진도</h3>
+            <textarea aria-label="학교 진도" value={notes.schoolProgress} onChange={(event) => editNotes({ ...notes, schoolProgress: event.target.value })} placeholder="학교나 학년별 단원, 시험 범위를 기록하세요." rows={4} />
+          </div>
+          <div className="weekly-note-editor">
+            <h3><UsersRound size={16} /> 학생별 특이사항</h3>
+            <select aria-label="특이사항을 기록할 학생" value={selectedNoteStudentId} onChange={(event) => setSelectedNoteStudentId(event.target.value)}>
+              <option value="">학생 선택</option>
+              {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
+              {notes.studentNotes.filter(({ studentId }) => !studentById(students, studentId)).map(({ studentId }) => <option key={studentId} value={studentId}>삭제된 학생</option>)}
+            </select>
+            {selectedNoteStudentId && <textarea aria-label="학생 특이사항" value={studentNote} onChange={(event) => updateStudentNote(event.target.value)} placeholder="상담, 과제, 차량 변동 등을 기록하세요." rows={3} />}
+            {notes.studentNotes.length > 0 && <ul className="weekly-student-notes">{notes.studentNotes.map(({ studentId, note }) => (
+              <li key={studentId}><button type="button" onClick={() => setSelectedNoteStudentId(studentId)}><strong>{studentById(students, studentId)?.name ?? '삭제된 학생'}</strong><span>{note}</span></button></li>
+            ))}</ul>}
+            {(notes.note || savedNotes.note) && <label className="weekly-legacy-note">기존 주간 메모
+              <textarea value={notes.note} onChange={(event) => editNotes({ ...notes, note: event.target.value })} rows={2} />
+            </label>}
+          </div>
+          <div className="weekly-todos">
+            <h3><Check size={16} /> Todo <small>{visibleTodos.filter((todo) => todo.completedWeek !== weekStart).length}개 미완료</small></h3>
+            <form onSubmit={(event) => {
+              event.preventDefault()
+              if (!todoText.trim()) return
+              onAddTodo(weekStart, todoText.trim())
+              setTodoText('')
+            }}>
+              <input aria-label="할 일" value={todoText} onChange={(event) => setTodoText(event.target.value)} placeholder="할 일 추가" required />
+              <button className="button secondary" type="submit" disabled={!todoText.trim()}><Plus size={15} /> 추가</button>
+            </form>
+            {visibleTodos.length === 0 ? <p>등록된 할 일이 없습니다.</p> : <ul>{visibleTodos.map((todo) => {
+              const completed = todo.completedWeek === weekStart
+              return <li key={todo.id}>
+                <label className={completed ? 'completed' : undefined}>
+                  <input type="checkbox" checked={completed} disabled={Boolean(todo.completedWeek && !completed)} onChange={() => onToggleTodo(weekStart, todo.id)} />
+                  <span>{todo.text}{todo.completedWeek && !completed
+                    ? <small>{koreanDateLabel(todo.completedWeek)} 주에 완료</small>
+                    : todo.weekStart < weekStart && <small>이월</small>}</span>
+                </label>
+                {todo.weekStart === weekStart && !todo.completedWeek && <button type="button" aria-label={`${todo.text} 삭제`} onClick={() => onDeleteTodo(todo.id)}><Trash2 size={14} /></button>}
+              </li>
+            })}</ul>}
+          </div>
         </div>
-        <div className="weekly-note-editor">
-          <h3><UsersRound size={16} /> 학생별 특이사항</h3>
-          <select aria-label="특이사항을 기록할 학생" value={selectedNoteStudentId} onChange={(event) => setSelectedNoteStudentId(event.target.value)}>
-            <option value="">학생 선택</option>
-            {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
-            {notes.studentNotes.filter(({ studentId }) => !studentById(students, studentId)).map(({ studentId }) => <option key={studentId} value={studentId}>삭제된 학생</option>)}
-          </select>
-          {selectedNoteStudentId && <textarea aria-label="학생 특이사항" value={studentNote} onChange={(event) => updateStudentNote(event.target.value)} placeholder="상담, 과제, 차량 변동 등을 기록하세요." rows={3} />}
-          {notes.studentNotes.length > 0 && <ul className="weekly-student-notes">{notes.studentNotes.map(({ studentId, note }) => (
-            <li key={studentId}><button type="button" onClick={() => setSelectedNoteStudentId(studentId)}><strong>{studentById(students, studentId)?.name ?? '삭제된 학생'}</strong><span>{note}</span></button></li>
-          ))}</ul>}
-          {(notes.note || savedNotes.note) && <label className="weekly-legacy-note">기존 주간 메모
-            <textarea value={notes.note} onChange={(event) => editNotes({ ...notes, note: event.target.value })} rows={2} />
-          </label>}
+        <div className="weekly-record-save">
+          <button className="button primary" type="button" disabled={!hasChanges} onClick={() => { if (draft) { onSaveMemo(weekStart, draft.base, draft.notes); setDraft(null) } }}><Check size={15} /> 기록 저장</button>
         </div>
-        <div className="weekly-todos">
-          <h3><Check size={16} /> Todo <small>{visibleTodos.filter((todo) => todo.completedWeek !== weekStart).length}개 미완료</small></h3>
-          <form onSubmit={(event) => {
-            event.preventDefault()
-            if (!todoText.trim()) return
-            onAddTodo(weekStart, todoText.trim())
-            setTodoText('')
-          }}>
-            <input aria-label="할 일" value={todoText} onChange={(event) => setTodoText(event.target.value)} placeholder="할 일 추가" required />
-            <button className="button secondary" type="submit" disabled={!todoText.trim()}><Plus size={15} /> 추가</button>
-          </form>
-          {visibleTodos.length === 0 ? <p>등록된 할 일이 없습니다.</p> : <ul>{visibleTodos.map((todo) => {
-            const completed = todo.completedWeek === weekStart
-            return <li key={todo.id}>
-              <label className={completed ? 'completed' : undefined}>
-                <input type="checkbox" checked={completed} disabled={Boolean(todo.completedWeek && !completed)} onChange={() => onToggleTodo(weekStart, todo.id)} />
-                <span>{todo.text}{todo.completedWeek && !completed
-                  ? <small>{koreanDateLabel(todo.completedWeek)} 주에 완료</small>
-                  : todo.weekStart < weekStart && <small>이월</small>}</span>
-              </label>
-              {todo.weekStart === weekStart && !todo.completedWeek && <button type="button" aria-label={`${todo.text} 삭제`} onClick={() => onDeleteTodo(todo.id)}><Trash2 size={14} /></button>}
-            </li>
-          })}</ul>}
-        </div>
+        <details className="weekly-attendance">
+          <summary>결석 · 보강 <small>결석 {absences.length}건 · 미완료 보강 {visibleMakeups.filter((record) => record.status !== 'completed').length}건</small></summary>
+          <div className="weekly-attendance-grid">
+            <div className="weekly-alert-list"><h3>주간 결석 <span>{absences.length}</span></h3>{absences.map((record) => <div key={record.id}><span className={`attendance-count ${record.status}`}>{record.status === 'excused' ? '병' : '결'}</span><span><strong>{studentById(students, record.studentId)?.name ?? '삭제된 학생'}</strong><small>{koreanDateLabel(record.date)} · {record.lessonLabel}{record.note ? ` · ${record.note}` : ''}</small></span></div>)}{absences.length === 0 && <p>이 주의 결석 기록이 없습니다.</p>}</div>
+            <div className="weekly-makeup-list"><h3>미완료 보강 <span>{visibleMakeups.filter((record) => record.status !== 'completed').length}</span></h3>{visibleMakeups.map((record) => {
+              const student = studentById(students, record.studentId)
+              return <article key={record.id} className={record.status}>
+                <span><strong>{student?.name ?? '삭제된 학생'}</strong><small>{koreanDateLabel(record.absenceDate)} 결석 · {record.scheduledDate ? `${koreanDateLabel(record.scheduledDate)} 보강 예정` : '일정 미정'}</small></span>
+                <input type="date" value={record.scheduledDate ?? ''} onChange={(event) => onUpdateMakeup({ ...record, scheduledDate: event.target.value || undefined, status: event.target.value ? 'scheduled' : 'pending', updatedAt: new Date().toISOString() })} aria-label={`${student?.name} 보강 예정일`} />
+                <button type="button" className={record.status === 'completed' ? 'completed' : ''} onClick={() => onUpdateMakeup({ ...record, status: record.status === 'completed' ? (record.scheduledDate ? 'scheduled' : 'pending') : 'completed', completedDate: record.status === 'completed' ? undefined : dateToInputValue(new Date()), updatedAt: new Date().toISOString() })}>{record.status === 'completed' ? '완료 취소' : '보강 완료'}</button>
+              </article>
+            })}{visibleMakeups.length === 0 && <p>보강 기록이 없습니다.</p>}</div>
+          </div>
+        </details>
       </div>
-      <div className="weekly-record-save">
-        <button className="button primary" type="button" disabled={!hasChanges} onClick={() => { if (draft) { onSaveMemo(weekStart, draft.base, draft.notes); setDraft(null) } }}><Check size={15} /> 기록 저장</button>
-      </div>
-      <details className="weekly-attendance">
-        <summary>결석 · 보강 <small>결석 {absences.length}건 · 미완료 보강 {visibleMakeups.filter((record) => record.status !== 'completed').length}건</small></summary>
-        <div className="weekly-attendance-grid">
-          <div className="weekly-alert-list"><h3>주간 결석 <span>{absences.length}</span></h3>{absences.map((record) => <div key={record.id}><span className={`attendance-count ${record.status}`}>{record.status === 'excused' ? '병' : '결'}</span><span><strong>{studentById(students, record.studentId)?.name ?? '삭제된 학생'}</strong><small>{koreanDateLabel(record.date)} · {record.lessonLabel}{record.note ? ` · ${record.note}` : ''}</small></span></div>)}{absences.length === 0 && <p>이 주의 결석 기록이 없습니다.</p>}</div>
-          <div className="weekly-makeup-list"><h3>미완료 보강 <span>{visibleMakeups.filter((record) => record.status !== 'completed').length}</span></h3>{visibleMakeups.map((record) => {
-            const student = studentById(students, record.studentId)
-            return <article key={record.id} className={record.status}>
-              <span><strong>{student?.name ?? '삭제된 학생'}</strong><small>{koreanDateLabel(record.absenceDate)} 결석 · {record.scheduledDate ? `${koreanDateLabel(record.scheduledDate)} 보강 예정` : '일정 미정'}</small></span>
-              <input type="date" value={record.scheduledDate ?? ''} onChange={(event) => onUpdateMakeup({ ...record, scheduledDate: event.target.value || undefined, status: event.target.value ? 'scheduled' : 'pending', updatedAt: new Date().toISOString() })} aria-label={`${student?.name} 보강 예정일`} />
-              <button type="button" className={record.status === 'completed' ? 'completed' : ''} onClick={() => onUpdateMakeup({ ...record, status: record.status === 'completed' ? (record.scheduledDate ? 'scheduled' : 'pending') : 'completed', completedDate: record.status === 'completed' ? undefined : dateToInputValue(new Date()), updatedAt: new Date().toISOString() })}>{record.status === 'completed' ? '완료 취소' : '보강 완료'}</button>
-            </article>
-          })}{visibleMakeups.length === 0 && <p>보강 기록이 없습니다.</p>}</div>
-        </div>
-      </details>
       {holidayOpen && <HolidayClosureModal closures={closures} onClose={() => setHolidayOpen(false)} onAdd={(date, name) => { onAddHoliday(date, name); setHolidayOpen(false) }} onDelete={onDeleteHoliday} />}
     </section>
   )
@@ -4430,6 +4437,7 @@ export default function App() {
   const [gradeColorsOpen, setGradeColorsOpen] = useState(false)
   const [studentSubjectsModalOpen, setStudentSubjectsModalOpen] = useState(false)
   const [nameSettingsOpen, setNameSettingsOpen] = useState(false)
+  const [weeklyRecordsExpanded, setWeeklyRecordsExpanded] = useState(false)
   const [operationsWeekStart, setOperationsWeekStart] = useState(() => weekStartValue())
   const [notice, setNotice] = useState('')
   const cloud = useCloudSync({ appState, setAppState, scheduleSettings, setScheduleSettings })
@@ -5330,6 +5338,8 @@ export default function App() {
 
         {view === 'schedule' && <WeeklyOperationsPanel
           key={operationsWeekStart}
+          expanded={weeklyRecordsExpanded}
+          onToggle={() => setWeeklyRecordsExpanded((current) => !current)}
           weekStart={operationsWeekStart}
           currentWeekStart={currentWeekStart}
           memo={operationsWeekMemo}

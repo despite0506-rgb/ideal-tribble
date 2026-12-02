@@ -2232,12 +2232,14 @@ body.sidebar-resizing {
 .mobile-teacher-select { display: none; }
 
 .weekly-operations-panel { margin: 12px 0; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: #fff; box-shadow: var(--shadow-sm); }
-.weekly-operations-panel > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
-.weekly-operations-title { display: flex; align-items: center; gap: 8px; color: var(--brand); }
-.weekly-operations-title span { display: grid; gap: 2px; }
-.weekly-operations-title strong { color: var(--text); font-size: 14px; }
-.weekly-operations-title small { color: var(--text-muted); font-size: 11px; }
-.weekly-operations-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.weekly-operations-title { display: flex; width: 100%; min-height: 38px; align-items: center; gap: 8px; padding: 6px 12px; border: 0; background: #fff; color: var(--brand); cursor: pointer; text-align: left; }
+.weekly-operations-title:hover { background: var(--surface-subtle); }
+.weekly-operations-title:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.weekly-operations-title svg { flex-shrink: 0; }
+.weekly-operations-title svg:last-child { margin-left: auto; }
+.weekly-operations-title strong { color: var(--text); font-size: 13px; white-space: nowrap; }
+.weekly-operations-title small { min-width: 0; color: var(--text-muted); font-size: 11px; }
+.weekly-operations-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; border-block: 1px solid var(--border); }
 .weekly-week-nav { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: 8px; }
 .weekly-week-nav button { display: grid; min-width: 28px; height: 28px; place-items: center; padding: 0 8px; border: 0; border-radius: 5px; color: var(--brand); background: transparent; cursor: pointer; font: inherit; font-size: 11px; font-weight: 700; }
 .weekly-week-nav button:hover,
@@ -4784,7 +4786,6 @@ button.selected-student-chip {
   .student-detail-stats > div:nth-child(3) { border-left: 0; border-top: 1px solid var(--border); }
   .student-detail-stats > div:nth-child(4) { border-top: 1px solid var(--border); }
   .weekly-operations-grid { grid-template-columns: 1fr; }
-  .weekly-operations-panel > header { align-items: stretch; flex-direction: column; }
   .weekly-attendance-grid { grid-template-columns: 1fr; }
   .weekly-operations-grid > div { border-top: 1px solid var(--border); border-left: 0; }
   .weekly-operations-grid > div:first-child { border-top: 0; }
