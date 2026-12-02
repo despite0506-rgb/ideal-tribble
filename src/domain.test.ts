@@ -12,6 +12,7 @@ import {
   getDefaultTuition,
   getTuitionBreakdown,
   getLessonColor,
+  timetableStudentNames,
   getStudentGradeGroup,
   gradeGroupSortValue,
   groupLessonsBySeries,
@@ -74,6 +75,12 @@ const lesson = (
 })
 
 const students = [student('a', '김민준'), student('b', '이서윤'), student('c', '박도윤')]
+
+it('시간표에서 이름이 겹치는 학생은 성까지 표시한다', () => {
+  const names = ['성도윤', '김도윤', '이진영', '편진영', '남궁하린', '정지호']
+    .map((name, index) => ({ id: String(index), name }))
+  expect([...timetableStudentNames(names).values()]).toEqual(['성도윤', '김도윤', '이진영', '편진영', '하린', '지호'])
+})
 
 describe('시간 변환', () => {
   it.each([

@@ -516,6 +516,32 @@ export function getLessonColor(lesson: Pick<Lesson, 'color' | 'colorMode' | 'lab
   )
 }
 
+const COMPOUND_KOREAN_SURNAMES = new Set(['남궁', '독고', '동방', '망절', '사공', '서문', '선우', '소봉', '어금', '제갈', '황보'])
+
+function studentGivenName(fullName: string): string {
+  const name = fullName.trim()
+  const spacedName = /^([가-힣]{1,2})\s+([가-힣]+)$/.exec(name)
+  if (spacedName && (spacedName[1]!.length === 1 || COMPOUND_KOREAN_SURNAMES.has(spacedName[1]!))) return spacedName[2]!
+  if (!/^[가-힣]{3,}$/.test(name)) return name
+  const surnameLength = name.length >= 4 && COMPOUND_KOREAN_SURNAMES.has(name.slice(0, 2)) ? 2 : 1
+  return name.slice(surnameLength)
+}
+
+export function timetableStudentNames(students: Pick<Student, 'id' | 'name'>[]): Map<string, string> {
+  const namesByGivenName = new Map<string, Set<string>>()
+  const entries = students.map(({ id, name }) => {
+    const fullName = name.trim()
+    const givenName = studentGivenName(fullName)
+    const fullNames = namesByGivenName.get(givenName) ?? new Set<string>()
+    fullNames.add(fullName.replace(/\s+/g, ''))
+    namesByGivenName.set(givenName, fullNames)
+    return { id, fullName, givenName }
+  })
+  return new Map(entries.map(({ id, fullName, givenName }) => [
+    id, (namesByGivenName.get(givenName)?.size ?? 0) > 1 ? fullName : givenName,
+  ]))
+}
+
 export function gradeGroupSortValue(label: string): number {
   const match = /^(초|중|고)([1-6])$/.exec(label)
   if (!match) return label === '학년 미등록' ? 999 : 900

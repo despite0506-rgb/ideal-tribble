@@ -71,6 +71,7 @@ import {
   getDefaultLessonColor,
   getDefaultTuition,
   getLessonColor,
+  timetableStudentNames,
   getStudentSubjects,
   getStudentGradeGroup,
   getRosterTeachers,
@@ -278,16 +279,7 @@ function initials(name: string): string {
   return name.trim().slice(-2)
 }
 
-const COMPOUND_KOREAN_SURNAMES = new Set(['남궁', '독고', '동방', '망절', '사공', '서문', '선우', '소봉', '어금', '제갈', '황보'])
 
-function studentGivenName(fullName: string): string {
-  const name = fullName.trim()
-  const spacedName = /^([가-힣]{1,2})\s+([가-힣]+)$/.exec(name)
-  if (spacedName && (spacedName[1]!.length === 1 || COMPOUND_KOREAN_SURNAMES.has(spacedName[1]!))) return spacedName[2]!
-  if (!/^[가-힣]{3,}$/.test(name)) return name
-  const surnameLength = name.length >= 4 && COMPOUND_KOREAN_SURNAMES.has(name.slice(0, 2)) ? 2 : 1
-  return name.slice(surnameLength)
-}
 
 function transportText(transport: Transport): string {
   const rides = [
@@ -365,12 +357,14 @@ function LessonCardContent({
   students,
   transportEnabled,
   gradeColors,
+  displayNames,
   dense = false,
 }: {
   lesson: Lesson
   students: Student[]
   transportEnabled: boolean
   gradeColors?: ScheduleSettings['studentGradeColors']
+  displayNames: Map<string, string>
   dense?: boolean
 }) {
   const participants = lesson.participants
@@ -395,7 +389,7 @@ function LessonCardContent({
         <div className="lesson-people">
           {participants.map(({ student }) => <span key={student.id} title={student.name}
             style={{ '--name-grade-color': studentGradeColor(getStudentGradeGroup(student), gradeColors) } as CSSProperties}>
-            {studentGivenName(student.name)}
+            {displayNames.get(student.id) ?? student.name}
           </span>)}
         </div>
       )}
@@ -403,7 +397,7 @@ function LessonCardContent({
         <div className={`lesson-rides${dense ? ' is-dense' : ''}`}>
           {participants.filter(({ participant }) => participant.transport.arrivalRide || participant.transport.departureRide).map(({ participant, student }) => (
             <span className="lesson-ride-row" key={student.id} title={`${student.name}: ${transportText(participant.transport)}`}>
-              {participants.length > 1 && <span className="ride-name">{studentGivenName(student.name)}</span>}
+              {participants.length > 1 && <span className="ride-name">{displayNames.get(student.id) ?? student.name}</span>}
               <RidePills transport={participant.transport} compact />
             </span>
           ))}
@@ -444,6 +438,7 @@ function Timeline({
   closures: HolidayClosure[]
   onMoveLesson: (lessonId: string, weekday: Weekday, startMinute: number) => void
 }) {
+  const displayNames = useMemo(() => timetableStudentNames(students), [students])
   const dragging = useRef<{ lesson: Lesson; grabOffset: number } | null>(null)
   const [dropPreview, setDropPreview] = useState<{ weekday: Weekday; startMinute: number; endMinute: number } | null>(null)
   const clearDrag = () => {
@@ -569,7 +564,7 @@ function Timeline({
                 )}
                 {dayLessons.map((lesson) => {
                   const width = 100 / lesson.columnCount
-                  const lessonColor = getLessonColor(lesson, students)
+                  const lessonColor = timetableLessonColor(lesson, students, settings.studentGradeColors)
                   const clippedStart = Math.max(lesson.startMinute, start)
                   const clippedEnd = Math.min(lesson.endMinute, end)
                   const cardStyle = {
@@ -605,6 +600,7 @@ function Timeline({
                         students={students}
                         transportEnabled={settings.transportEnabled}
                         gradeColors={settings.studentGradeColors}
+                        displayNames={displayNames}
                         dense={(lesson.endMinute - lesson.startMinute) < 45}
                       />
                     </button>
@@ -642,6 +638,7 @@ function LessonList({
   mobileOnly?: boolean
   closures: HolidayClosure[]
 }) {
+  const displayNames = useMemo(() => timetableStudentNames(students), [students])
   const columns = getScheduleColumns(weekendMode)
   const displayedColumns = mobileOnly
     ? columns.filter((column) => column.weekdays.includes(selectedDay))
@@ -685,7 +682,7 @@ function LessonList({
             ) : (
               <div className="lesson-list-cards">
                 {dayLessons.map((lesson) => {
-                  const lessonColor = getLessonColor(lesson, students)
+                  const lessonColor = timetableLessonColor(lesson, students, gradeColors)
                   const cardStyle = {
                     '--lesson-color': lessonColor,
                     '--lesson-color-2': lessonColor,
@@ -705,6 +702,7 @@ function LessonList({
                       students={students}
                       transportEnabled={transportEnabled}
                       gradeColors={gradeColors}
+                      displayNames={displayNames}
                     />
                     <Pencil size={15} className="edit-hint" aria-hidden="true" />
                   </button>
@@ -744,6 +742,18 @@ const STUDENT_GRADE_COLORS: Record<string, string> = {
 function studentGradeColor(grade: string, colors?: Record<string, string>): string {
   if (!Object.hasOwn(STUDENT_GRADE_COLORS, grade)) return '#e8edf0'
   return colors?.[grade] ?? STUDENT_GRADE_COLORS[grade]!
+}
+
+function timetableLessonColor(lesson: Lesson, students: Student[], colors?: ScheduleSettings['studentGradeColors']): string {
+  if (lesson.color && lesson.colorMode !== 'auto') return lesson.color
+  const grades = new Set(lesson.participants.map(({ studentId }) => {
+    const student = studentById(students, studentId)
+    return student ? getStudentGradeGroup(student) : '학년 미등록'
+  }))
+  const [grade] = grades
+  return grades.size === 1 && grade && Object.hasOwn(STUDENT_GRADE_COLORS, grade)
+    ? studentGradeColor(grade, colors)
+    : getLessonColor(lesson, students)
 }
 
 function gradeTextColor(background: string): string {
