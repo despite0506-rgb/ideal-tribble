@@ -5374,11 +5374,7 @@ export default function App() {
               <header className="panel-toolbar">
                 <div>
                   <h2>{selectedStudent ? `${selectedStudent.name}의 주간 시간표` : '주간 수업 현황'}</h2>
-                  <p>
-                    {selectedStudent
-                      ? `${selectedStudent.school} ${selectedStudent.grade} · 수업 ${visibleLessons.length}개`
-                      : `공유 학생 ${appState.students.length}명 · 수업 ${teacherLessons.length}개 · 수업 카드를 끌어 시간 변경`}
-                  </p>
+                  {selectedStudent && <p>{selectedStudent.school} {selectedStudent.grade}</p>}
                 </div>
                 <div className="toolbar-actions">
                   {scheduleSettings.transportEnabled && selectedStudent && <RidePills transport={selectedStudent.defaultTransport} />}
