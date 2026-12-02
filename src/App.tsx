@@ -812,13 +812,6 @@ function StudentEnrollmentSummary({ students, mathIds, koreanIds, gradeColors }:
 }) {
   const total = students.length
   const both = students.filter(({ id }) => mathIds.has(id) && koreanIds.has(id)).length
-  const female = students.filter(({ gender }) => gender === 'female').length
-  const male = students.filter(({ gender }) => gender === 'male').length
-  const genders = [
-    { label: '여학생', count: female, color: '#c26692' },
-    { label: '남학생', count: male, color: '#5282ba' },
-    { label: '미입력', count: total - female - male, color: '#899992' },
-  ]
   const percent = (count: number) => total ? count / total * 100 : 0
   const grades = groupStudentsByGrade(students)
 
@@ -844,13 +837,13 @@ function StudentEnrollmentSummary({ students, mathIds, koreanIds, gradeColors }:
         </> : <p>등록된 학생이 없습니다.</p>}
       </section>
       <section>
-        <h3>성별 비율</h3>
-        <div className="student-summary-bar" aria-hidden="true">
-          {genders.map(({ label, count, color }) => <span key={label} style={{ width: `${percent(count)}%`, background: color }} />)}
-        </div>
-        <ul>{genders.map(({ label, count, color }) => <li key={label}>
-          <i aria-hidden="true" style={{ background: color }} />{label} <strong>{count}명</strong> ({Math.round(percent(count))}%)
-        </li>)}</ul>
+        <h3>학년별 비율</h3>
+        {grades.length ? <ul>{grades.map(({ label, students: gradeStudents }) => (
+          <li key={label}>
+            <i aria-hidden="true" style={{ background: studentGradeColor(label, gradeColors) }} />
+            {label} <strong>{Math.round(percent(gradeStudents.length) * 10) / 10}%</strong>
+          </li>
+        ))}</ul> : <p>등록된 학생이 없습니다.</p>}
       </section>
     </div>
   </section>
