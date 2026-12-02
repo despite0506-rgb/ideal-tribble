@@ -3777,7 +3777,7 @@ function PublishDraftModal({ draft, students, conflicts, activeTeacherId, teache
 
 function ScheduleLabPage({ drafts, liveLessons, students, settings, teacherNames, activeTeacherId, backupLabel, onChangeDisplayRange, onCreate, onSaveDraft, onDeleteDraft, onPublish, onRestore }: {
   drafts: ScheduleDraft[]; liveLessons: Lesson[]; students: Student[]; settings: ScheduleSettings; teacherNames: ScheduleSettings['teacherNames']; activeTeacherId: TeacherId; backupLabel?: string
-  onChangeDisplayRange: (range: NonNullable<ScheduleSettings['labDisplayRange']>) => void
+  onChangeDisplayRange: (range: ScheduleSettings['labDisplayRange']) => void
   onCreate: (name: string, source: 'all' | 'empty' | TeacherId) => ScheduleDraft
   onSaveDraft: (draft: ScheduleDraft) => void; onDeleteDraft: (draft: ScheduleDraft) => void
   onPublish: (draft: ScheduleDraft, mode: DraftPublishMode, teacherId: TeacherId, lessonIds: string[]) => boolean; onRestore: () => void
@@ -3810,7 +3810,7 @@ function ScheduleLabPage({ drafts, liveLessons, students, settings, teacherNames
       : conflictIds.has(lesson.id) ? '#e46a61' : undefined
     return color ? { ...lesson, color, colorMode: 'custom' as const } : lesson
   })
-  const [displayStart, displayEnd] = settings.labDisplayRange ?? [settings.startMinute, settings.endMinute]
+  const [displayStart, displayEnd] = settings.labDisplayRange
   const displayOptions = [...new Set([...LAB_DISPLAY_TIME_OPTIONS, displayStart, displayEnd])].sort((a, b) => a - b)
   const hiddenByTime = shownLessons.filter((lesson) => lesson.endMinute <= displayStart || lesson.startMinute >= displayEnd).length
   const comparedLessons = compareId === 'live' ? liveLessons : drafts.find((item) => item.id === compareId)?.lessons ?? []

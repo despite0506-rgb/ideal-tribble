@@ -12,6 +12,7 @@ export const DEFAULT_SCHEDULE_SETTINGS: ScheduleSettings = {
   sidebarWidth: 264,
   startMinute: 13 * 60,
   endMinute: 22 * 60,
+  labDisplayRange: [13 * 60, 22 * 60],
   weekendMode: 'hidden',
   transportEnabled: true,
   showStudentAvatars: true,
@@ -168,7 +169,7 @@ export function parseScheduleSettings(value: unknown): ScheduleSettings | null {
   const range = settings.labDisplayRange
   const labDisplayRange = Array.isArray(range) && range.length === 2
     && Number.isInteger(range[0]) && Number.isInteger(range[1])
-    && range[0] >= 0 && range[1] <= 1440 && range[0] < range[1] ? range : undefined
+    && range[0] >= 0 && range[1] <= 1440 && range[0] < range[1] ? range : DEFAULT_SCHEDULE_SETTINGS.labDisplayRange
   return {
     academyName: typeof settings.academyName === 'string' && settings.academyName.trim()
       ? settings.academyName.trim()
@@ -188,7 +189,7 @@ export function parseScheduleSettings(value: unknown): ScheduleSettings | null {
     showStudentAvatars: typeof settings.showStudentAvatars === 'boolean' ? settings.showStudentAvatars : true,
     showStudentNames: typeof settings.showStudentNames === 'boolean' ? settings.showStudentNames : true,
     studentGradeColors,
-    ...(labDisplayRange ? { labDisplayRange } : {}),
+    labDisplayRange,
     density: settings.density === 'compact' ? 'compact' : 'comfortable',
   }
 }
