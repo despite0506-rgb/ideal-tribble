@@ -804,6 +804,58 @@ function StudentGradeColorsModal({ colors, onClose, onSave }: {
   )
 }
 
+function StudentEnrollmentSummary({ students, mathIds, koreanIds, gradeColors }: {
+  students: Student[]
+  mathIds: ReadonlySet<string>
+  koreanIds: ReadonlySet<string>
+  gradeColors?: ScheduleSettings['studentGradeColors']
+}) {
+  const total = students.length
+  const both = students.filter(({ id }) => mathIds.has(id) && koreanIds.has(id)).length
+  const female = students.filter(({ gender }) => gender === 'female').length
+  const male = students.filter(({ gender }) => gender === 'male').length
+  const genders = [
+    { label: '여학생', count: female, color: '#c26692' },
+    { label: '남학생', count: male, color: '#5282ba' },
+    { label: '미입력', count: total - female - male, color: '#899992' },
+  ]
+  const percent = (count: number) => total ? count / total * 100 : 0
+  const grades = groupStudentsByGrade(students)
+
+  return <section className="student-enrollment-summary" aria-label="학생 현황">
+    <dl className="student-enrollment-counts">
+      <div><dt>전체 인원 <small>중복 제외</small></dt><dd>{total}명</dd></div>
+      <div><dt>수학 수강</dt><dd>{mathIds.size}명</dd></div>
+      <div><dt>수학만</dt><dd>{mathIds.size - both}명</dd></div>
+      <div><dt>수학 + 국어</dt><dd>{both}명</dd></div>
+      <div><dt>국어만</dt><dd>{koreanIds.size - both}명</dd></div>
+    </dl>
+    <div className="student-enrollment-charts">
+      <section>
+        <h3>학년별 분포</h3>
+        {grades.length ? <>
+          <div className="student-summary-bar" aria-hidden="true">
+            {grades.map(({ label, students }) => <span key={label} style={{ width: `${percent(students.length)}%`, background: studentGradeColor(label, gradeColors) }} />)}
+          </div>
+          <ul>{grades.map(({ label, students }) => <li key={label}>
+            <i aria-hidden="true" style={{ background: studentGradeColor(label, gradeColors) }} />
+            {label} <strong>{students.length}명</strong>
+          </li>)}</ul>
+        </> : <p>등록된 학생이 없습니다.</p>}
+      </section>
+      <section>
+        <h3>성별 비율</h3>
+        <div className="student-summary-bar" aria-hidden="true">
+          {genders.map(({ label, count, color }) => <span key={label} style={{ width: `${percent(count)}%`, background: color }} />)}
+        </div>
+        <ul>{genders.map(({ label, count, color }) => <li key={label}>
+          <i aria-hidden="true" style={{ background: color }} />{label} <strong>{count}명</strong> ({Math.round(percent(count))}%)
+        </li>)}</ul>
+      </section>
+    </div>
+  </section>
+}
+
 function StudentQuickLinks({
   students,
   title = '학년별 학생',
@@ -1419,6 +1471,7 @@ function StudentModal({
   const [name, setName] = useState(student?.name ?? '')
   const [school, setSchool] = useState(student?.school ?? '')
   const [grade, setGrade] = useState(student?.grade ?? '')
+  const [gender, setGender] = useState<Student['gender']>(student?.gender)
   const [subjects, setSubjects] = useState<StudentSubject[]>(student ? getStudentSubjects(student, studentLessons) : ['math'])
   const [registrationDate, setRegistrationDate] = useState(student?.registrationDate ?? dateToInputValue(new Date()))
   const [enrollmentStatus, setEnrollmentStatus] = useState<Student['enrollmentStatus']>(student?.enrollmentStatus ?? 'active')
@@ -1457,6 +1510,7 @@ function StudentModal({
       name: name.trim(),
       school: school.trim(),
       grade: grade.trim(),
+      gender,
       subjects,
       familyId: student?.familyId,
       rosterTeachers: student ? getRosterTeachers(student) : {},
@@ -1492,6 +1546,14 @@ function StudentModal({
               <input value={grade} onChange={(event) => setGrade(event.target.value)} placeholder="예: 5학년" />
             </label>
           </div>
+          <label className="field">
+            <span>성별</span>
+            <select value={gender ?? ''} onChange={(event) => setGender(event.target.value === 'female' ? 'female' : event.target.value === 'male' ? 'male' : undefined)}>
+              <option value="">미입력</option>
+              <option value="female">여학생</option>
+              <option value="male">남학생</option>
+            </select>
+          </label>
           <fieldset className="segmented-field student-subject-field">
             <legend>수강과목</legend>
             <div className="segmented-control student-subject-options">{STUDENT_SUBJECT_CHOICES.map((choice) => <button type="button" key={choice.value} className={subjectChoiceFromSubjects(subjects) === choice.value ? 'active' : ''} onClick={() => setSubjects(subjectsFromChoice(choice.value))}>{choice.label}</button>)}</div>
@@ -4553,15 +4615,17 @@ export default function App() {
     }
     return { mathLessons, koreanLessonStudentIds }
   }, [appState.lessons])
-  const koreanPageStudents: Student[] = []
-  const mathPageStudents: Student[] = []
+  const koreanStudentIds = new Set<string>()
+  const mathStudentIds = new Set<string>()
   if (view === 'students') {
-    for (const student of pageStudents) {
+    for (const student of appState.students) {
       const subjects = getStudentSubjects(student, appState.lessons)
-      if (subjects.includes('korean') || koreanLessonStudentIds.has(student.id)) koreanPageStudents.push(student)
-      if (subjects.includes('math') || subjects.length === 0) mathPageStudents.push(student)
+      if (subjects.includes('korean') || koreanLessonStudentIds.has(student.id)) koreanStudentIds.add(student.id)
+      if (subjects.includes('math') || subjects.length === 0) mathStudentIds.add(student.id)
     }
   }
+  const koreanPageStudents = pageStudents.filter(({ id }) => koreanStudentIds.has(id))
+  const mathPageStudents = pageStudents.filter(({ id }) => mathStudentIds.has(id))
   const automaticBackup = appState.scheduleBackups.filter((backup) => backup.kind !== 'term').at(-1)
   const teacherLessons = useMemo(() => (
     appState.lessons.filter((lesson) => lesson.teacherId === activeTeacherId)
@@ -5566,10 +5630,11 @@ export default function App() {
           />
         ) : view === 'students' ? (
           <section className="students-page">
+            <StudentEnrollmentSummary students={appState.students} mathIds={mathStudentIds}
+              koreanIds={koreanStudentIds} gradeColors={scheduleSettings.studentGradeColors} />
             <div className="students-toolbar">
               <label className="page-search"><Search size={17} /><input value={studentPageQuery} onChange={(event) => setStudentPageQuery(event.target.value)} placeholder="이름·학교·학년·보호자·연락처 검색" aria-label="학생 목록 검색" /></label>
               <div className="students-toolbar-actions">
-                <span>{pageStudents.length}명의 공유 학생</span>
                 <StudentSortControl mode={studentSortMode} onChange={setStudentSortMode} />
                 <button type="button" className="button secondary" onClick={() => setGradeColorsOpen(true)}><Palette size={15} /> 학년별 색상</button>
                 <button type="button" className="button secondary" onClick={() => setStudentSubjectsModalOpen(true)}><BookOpen size={15} /> 과목 일괄설정</button>

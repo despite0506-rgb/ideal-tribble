@@ -5274,3 +5274,43 @@ button.selected-student-chip {
 .lesson-warning-dialog ul { margin: 14px 0; padding-left: 20px; font-size: 13px; line-height: 1.6; }
 .lesson-warning-dialog li + li { margin-top: 8px; }
 .lesson-warning-dialog footer { display: flex; justify-content: flex-end; }
+
+.student-enrollment-summary {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.student-enrollment-counts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+}
+
+.student-enrollment-counts > div { padding: 9px 12px; }
+.student-enrollment-counts > div + div { border-left: 1px solid var(--border); }
+.student-enrollment-counts dt { color: var(--text-muted); font-size: 11px; }
+.student-enrollment-counts dt small { font-size: 10px; }
+.student-enrollment-counts dd { margin: 3px 0 0; color: var(--text); font-size: 18px; font-weight: 750; }
+.student-enrollment-counts > div:first-child dd { color: var(--brand); }
+
+.student-enrollment-charts { display: grid; grid-template-columns: 2fr 1fr; border-top: 1px solid var(--border); }
+.student-enrollment-charts > section { min-width: 0; padding: 9px 12px; }
+.student-enrollment-charts > section + section { border-left: 1px solid var(--border); }
+.student-enrollment-charts h3 { margin: 0 0 6px; font-size: 12px; }
+.student-enrollment-charts p { margin: 0; color: var(--text-muted); font-size: 11px; }
+.student-summary-bar { display: flex; height: 8px; overflow: hidden; border-radius: 8px; background: var(--surface-subtle); }
+.student-enrollment-charts ul { display: flex; flex-wrap: wrap; gap: 4px 9px; margin: 7px 0 0; padding: 0; list-style: none; }
+.student-enrollment-charts li { display: flex; align-items: center; gap: 3px; color: var(--text-muted); font-size: 11px; }
+.student-enrollment-charts i { width: 7px; height: 7px; border-radius: 50%; }
+.student-enrollment-charts li strong { color: var(--text); }
+
+@media (max-width: 640px) {
+  .student-enrollment-counts { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .student-enrollment-counts > div { grid-column: span 2; }
+  .student-enrollment-counts > div:nth-child(-n+2) { grid-column: span 3; border-bottom: 1px solid var(--border); }
+  .student-enrollment-counts > div:nth-child(3) { border-left: 0; }
+  .student-enrollment-charts { grid-template-columns: 1fr; }
+  .student-enrollment-charts > section + section { border-top: 1px solid var(--border); border-left: 0; }
+}

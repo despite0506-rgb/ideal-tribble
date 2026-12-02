@@ -28,6 +28,7 @@ export type Student = {
   name: string
   school: string
   grade: string
+  gender?: 'female' | 'male'
   subjects: StudentSubject[]
   familyId?: string
   rosterTeacherId?: TeacherId

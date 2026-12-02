@@ -608,6 +608,7 @@ export function validateState(value: unknown): value is AppState {
     }
     if (student.familyId !== undefined && (typeof student.familyId !== 'string' || student.familyId.trim() === '')) return false
     if (student.registrationDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(student.registrationDate)) return false
+    if (student.gender !== undefined && student.gender !== 'female' && student.gender !== 'male') return false
     if (student.enrollmentStatus !== undefined && !['active', 'paused', 'withdrawn'].includes(student.enrollmentStatus)) return false
     if (student.guardianName !== undefined && typeof student.guardianName !== 'string') return false
     if (student.guardianPhone !== undefined && typeof student.guardianPhone !== 'string') return false
