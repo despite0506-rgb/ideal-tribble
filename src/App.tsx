@@ -825,19 +825,19 @@ function StudentQuickLinks({
   onToggleTeacher: (teacherId: TeacherId) => void
   onOpenStudent: (studentId: string) => void
 }) {
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set())
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set())
   const groups = useMemo(() => groupStudentsByGrade(students), [students])
   const toggleGroup = (label: string) => {
-    setCollapsedGroups((current) => {
+    setExpandedGroups((current) => {
       const next = new Set(current)
       if (next.has(label)) next.delete(label)
       else next.add(label)
       return next
     })
   }
-  const allCollapsed = groups.length > 0 && groups.every((group) => collapsedGroups.has(group.label))
+  const allCollapsed = groups.length > 0 && groups.every((group) => !expandedGroups.has(group.label))
   const toggleAllGroups = () => {
-    setCollapsedGroups(allCollapsed ? new Set() : new Set(groups.map((group) => group.label)))
+    setExpandedGroups(allCollapsed ? new Set(groups.map((group) => group.label)) : new Set())
   }
 
   return (
@@ -858,12 +858,12 @@ function StudentQuickLinks({
           <section className="grade-group" key={group.label}>
             <header className="grade-group-head">
               <h3>{group.label}<span>{group.students.length}명</span></h3>
-              <button type="button" className="grade-toggle" onClick={() => toggleGroup(group.label)} aria-expanded={!collapsedGroups.has(group.label)}>
-                {collapsedGroups.has(group.label) ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
-                {collapsedGroups.has(group.label) ? '펼쳐보기' : '접어보기'}
+              <button type="button" className="grade-toggle" onClick={() => toggleGroup(group.label)} aria-expanded={expandedGroups.has(group.label)}>
+                {expandedGroups.has(group.label) ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
+                {expandedGroups.has(group.label) ? '접어보기' : '펼쳐보기'}
               </button>
             </header>
-            {!collapsedGroups.has(group.label) && (
+            {expandedGroups.has(group.label) && (
               <div>
                 {group.students.map((student) => (
                   <button
