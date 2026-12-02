@@ -420,7 +420,6 @@ function lessonAriaLabel(lesson: Lesson, students: Student[], transportEnabled: 
 function Timeline({
   lessons,
   students,
-  selectedStudentId,
   settings,
   minimumHeightMinutes = 0,
   onOpenLesson,
@@ -430,7 +429,6 @@ function Timeline({
 }: {
   lessons: Lesson[]
   students: Student[]
-  selectedStudentId: Selection
   settings: ScheduleSettings
   minimumHeightMinutes?: number
   onOpenLesson: (lessonId: string) => void
@@ -568,17 +566,17 @@ function Timeline({
                   const clippedStart = Math.max(lesson.startMinute, start)
                   const clippedEnd = Math.min(lesson.endMinute, end)
                   const cardStyle = {
-                    top: (clippedStart - start) * pixelsPerMinute + 3,
-                    height: Math.max((clippedEnd - clippedStart) * pixelsPerMinute - 6, settings.density === 'compact' ? 28 : 34),
-                    left: `calc(${lesson.column * width}% + 3px)`,
-                    width: `calc(${width}% - 6px)`,
+                    top: (clippedStart - start) * pixelsPerMinute,
+                    height: (clippedEnd - clippedStart) * pixelsPerMinute,
+                    left: `${lesson.column * width}%`,
+                    width: `${width}%`,
                     '--lesson-color': lessonColor,
                     '--lesson-color-2': lessonColor,
                   } as CSSProperties
                   return (
                     <button
                       type="button"
-                      className={`lesson-card ${lesson.kind}${selectedStudentId !== 'all' ? ' is-focused' : ''}`}
+                      className={`lesson-card ${lesson.kind}`}
                       style={cardStyle}
                       onClick={() => onOpenLesson(lesson.id)}
                       key={lesson.id}
@@ -588,7 +586,7 @@ function Timeline({
                         const cardTop = event.currentTarget.getBoundingClientRect().top
                         dragging.current = {
                           lesson,
-                          grabOffset: event.clientY - cardTop + 3 + (clippedStart - lesson.startMinute) * pixelsPerMinute,
+                          grabOffset: event.clientY - cardTop + (clippedStart - lesson.startMinute) * pixelsPerMinute,
                         }
                         event.dataTransfer.setData('text/lesson-id', lesson.id)
                         event.dataTransfer.effectAllowed = 'move'
@@ -3893,7 +3891,7 @@ function ScheduleLabPage({ drafts, liveLessons, students, settings, teacherNames
         {hiddenByTime > 0 && <span className="lab-outside-time">{hiddenByTime}개 수업이 표시 시간 밖에 있습니다.</span>}
       </div>
       {conflicts.length > 0 && <div className="lab-conflict-banner"><TriangleAlert size={17} /><span><strong>{conflicts.length}건의 시간 충돌</strong><small>{conflicts[0]?.message}</small></span></div>}
-      <div className="lab-timeline-wrap"><div className="lab-watermark-bg" aria-hidden="true">연습용 · 실제 미반영</div><Timeline lessons={timelineLessons} students={allStudents} selectedStudentId="all" settings={{ ...settings, startMinute: displayStart, endMinute: displayEnd }} minimumHeightMinutes={LAB_TIMELINE_MINIMUM_HEIGHT_MINUTES} closures={[]} onOpenLesson={(lessonId) => setLessonEditor({ lessonId })} onAddAt={(weekday) => setLessonEditor({ weekday })} onMoveLesson={(lessonId, weekday, startMinute) => { const lesson = draft.lessons.find((item) => item.id === lessonId); if (!lesson) return; pushUndo(); const duration = lesson.endMinute - lesson.startMinute; const safeStart = Math.min(startMinute, 1440 - duration); const delta = safeStart - lesson.startMinute; updateDraft({ lessons: draft.lessons.map((item) => item.id === lessonId ? { ...item, weekday, startMinute: safeStart, endMinute: safeStart + duration, participants: item.participants.map((participant) => ({ ...participant, transport: { ...participant.transport, arrivalMinute: Number.isInteger(participant.transport.arrivalMinute) ? Number(participant.transport.arrivalMinute) + delta : participant.transport.arrivalMinute, departureMinute: Number.isInteger(participant.transport.departureMinute) ? Number(participant.transport.departureMinute) + delta : participant.transport.departureMinute } })) } : item) }) }} /></div>
+      <div className="lab-timeline-wrap"><div className="lab-watermark-bg" aria-hidden="true">연습용 · 실제 미반영</div><Timeline lessons={timelineLessons} students={allStudents} settings={{ ...settings, startMinute: displayStart, endMinute: displayEnd }} minimumHeightMinutes={LAB_TIMELINE_MINIMUM_HEIGHT_MINUTES} closures={[]} onOpenLesson={(lessonId) => setLessonEditor({ lessonId })} onAddAt={(weekday) => setLessonEditor({ weekday })} onMoveLesson={(lessonId, weekday, startMinute) => { const lesson = draft.lessons.find((item) => item.id === lessonId); if (!lesson) return; pushUndo(); const duration = lesson.endMinute - lesson.startMinute; const safeStart = Math.min(startMinute, 1440 - duration); const delta = safeStart - lesson.startMinute; updateDraft({ lessons: draft.lessons.map((item) => item.id === lessonId ? { ...item, weekday, startMinute: safeStart, endMinute: safeStart + duration, participants: item.participants.map((participant) => ({ ...participant, transport: { ...participant.transport, arrivalMinute: Number.isInteger(participant.transport.arrivalMinute) ? Number(participant.transport.arrivalMinute) + delta : participant.transport.arrivalMinute, departureMinute: Number.isInteger(participant.transport.departureMinute) ? Number(participant.transport.departureMinute) + delta : participant.transport.departureMinute } })) } : item) }) }} /></div>
       <div className="lab-bottom-grid">
         <section className="lab-virtual-panel"><header><strong>가상 학생 연결</strong><span>{draft.virtualStudents.length}명</span></header>{draft.virtualStudents.map((student) => <div key={student.id}><Avatar student={draftStudentAsStudent(student)} size="sm" /><span><strong>{student.name}</strong><small>{student.school} {student.grade}</small></span><select value={draft.virtualMappings[student.id] ?? ''} onChange={(event) => updateDraft({ virtualMappings: { ...draft.virtualMappings, [student.id]: event.target.value } })}><option value="">실제 학생 미연결</option>{sortStudents(students, 'name').map((real) => <option value={real.id} key={real.id}>{real.name} · {real.grade}</option>)}</select><button type="button" onClick={() => { const used = draft.lessons.some((lesson) => lesson.participants.some((participant) => participant.studentId === student.id)); if (used) return; updateDraft({ virtualStudents: draft.virtualStudents.filter((item) => item.id !== student.id), virtualMappings: Object.fromEntries(Object.entries(draft.virtualMappings).filter(([id]) => id !== student.id)) }) }} disabled={draft.lessons.some((lesson) => lesson.participants.some((participant) => participant.studentId === student.id))}><Trash2 size={13} /></button></div>)}{draft.virtualStudents.length === 0 && <p>가상 학생이 없습니다. 등록 전 학생을 임시로 배치할 때 사용하세요.</p>}</section>
         <section className="lab-compare-panel"><header><div><GitCompare size={16} /><strong>시안 비교</strong></div><select value={compareId} onChange={(event) => setCompareId(event.target.value)}><option value="live">현재 실제 시간표</option>{drafts.filter((item) => item.id !== draft.id).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></header><div><article><strong>{added.length}</strong><span>추가</span></article><article><strong>{changed.length}</strong><span>변경</span></article><article><strong>{removed.length}</strong><span>제외</span></article><article><strong>{conflicts.length}</strong><span>충돌</span></article></div><ul>{added.slice(0, 3).map((id) => <li key={`a-${id}`}><span className="added">추가</span>{draftMap.get(id)?.label}</li>)}{changed.slice(0, 3).map((id) => <li key={`c-${id}`}><span className="changed">변경</span>{draftMap.get(id)?.label}</li>)}{removed.slice(0, 3).map((id) => <li key={`r-${id}`}><span className="removed">제외</span>{compareMap.get(id)?.label}</li>)}</ul></section>
@@ -5512,7 +5510,7 @@ export default function App() {
                 <>
                   <div className="desktop-schedule">
                     {scheduleDisplay === 'timeline' ? (
-                      <Timeline lessons={visibleLessons} students={appState.students} selectedStudentId={selectedStudentId} settings={scheduleSettings} closures={appState.holidayClosures} onOpenLesson={setAttendanceModalLessonId} onAddAt={(weekday) => openNewLesson(weekday)} onMoveLesson={moveLesson} />
+                      <Timeline lessons={visibleLessons} students={appState.students} settings={scheduleSettings} closures={appState.holidayClosures} onOpenLesson={setAttendanceModalLessonId} onAddAt={(weekday) => openNewLesson(weekday)} onMoveLesson={moveLesson} />
                     ) : (
                       <LessonList lessons={visibleLessons} students={appState.students} weekendMode={scheduleSettings.weekendMode} selectedDay={selectedDay} onSelectDay={setSelectedDay} onOpenLesson={setAttendanceModalLessonId} transportEnabled={scheduleSettings.transportEnabled} gradeColors={scheduleSettings.studentGradeColors} closures={appState.holidayClosures} />
                     )}
