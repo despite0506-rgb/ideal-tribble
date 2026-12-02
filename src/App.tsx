@@ -1139,14 +1139,14 @@ function WeeklyOperationsPanel({
     .sort((a, b) => (a.scheduledDate ?? '9999').localeCompare(b.scheduledDate ?? '9999') || a.absenceDate.localeCompare(b.absenceDate))
   return (
     <section className="weekly-operations-panel">
-      <button type="button" className="weekly-operations-title" aria-expanded={expanded} aria-controls="weekly-record-content" onClick={onToggle}>
-        <ClipboardCheck size={16} aria-hidden="true" />
-        <strong>{weekLabel} 기록</strong>
-        <small>{koreanDateLabel(weekStart)}–{koreanDateLabel(shiftDateValue(weekStart, 6))}</small>
-        {expanded ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
-      </button>
-      <div id="weekly-record-content" hidden={!expanded}>
-        <div className="weekly-operations-actions">
+      <header className="weekly-operations-header">
+        <button type="button" className="weekly-operations-title" aria-expanded={expanded} aria-controls="weekly-record-content" onClick={onToggle}>
+          <ClipboardCheck size={16} aria-hidden="true" />
+          <strong>{weekLabel} 기록</strong>
+          <small>{koreanDateLabel(weekStart)}–{koreanDateLabel(shiftDateValue(weekStart, 6))}</small>
+          {expanded ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
+        </button>
+        <div className="weekly-operations-actions" hidden={!expanded}>
           <div className="weekly-week-nav" aria-label="주간 기록 이동">
             <button type="button" onClick={() => changeWeek(shiftDateValue(weekStart, -7))} aria-label="이전 주"><ChevronLeft size={14} /></button>
             <button type="button" className={isCurrentWeek ? 'current' : ''} onClick={() => changeWeek(currentWeekStart)}>이번 주</button>
@@ -1154,11 +1154,14 @@ function WeeklyOperationsPanel({
           </div>
           <button type="button" className="button secondary" disabled={!canImport} onClick={() => editNotes(importedNotes)}><Copy size={14} /> 지난주 기록 불러오기</button>
           <button type="button" className="button secondary" onClick={() => setHolidayOpen(true)}><CalendarDays size={14} /> 공휴일 일괄 휴강</button>
+          <button className="button primary" type="button" disabled={!hasChanges} onClick={() => { if (draft) { onSaveMemo(weekStart, draft.base, draft.notes); setDraft(null) } }}><Check size={15} /> 기록 저장</button>
         </div>
+      </header>
+      <div id="weekly-record-content" hidden={!expanded}>
         <div className="weekly-operations-grid">
           <div className="weekly-note-editor">
             <h3><BookOpen size={16} /> 학교 진도</h3>
-            <textarea aria-label="학교 진도" value={notes.schoolProgress} onChange={(event) => editNotes({ ...notes, schoolProgress: event.target.value })} placeholder="학교나 학년별 단원, 시험 범위를 기록하세요." rows={4} />
+            <textarea aria-label="학교 진도" value={notes.schoolProgress} onChange={(event) => editNotes({ ...notes, schoolProgress: event.target.value })} placeholder="학교나 학년별 단원, 시험 범위를 기록하세요." rows={2} />
           </div>
           <div className="weekly-note-editor">
             <h3><UsersRound size={16} /> 학생별 특이사항</h3>
@@ -1167,7 +1170,7 @@ function WeeklyOperationsPanel({
               {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
               {notes.studentNotes.filter(({ studentId }) => !studentById(students, studentId)).map(({ studentId }) => <option key={studentId} value={studentId}>삭제된 학생</option>)}
             </select>
-            {selectedNoteStudentId && <textarea aria-label="학생 특이사항" value={studentNote} onChange={(event) => updateStudentNote(event.target.value)} placeholder="상담, 과제, 차량 변동 등을 기록하세요." rows={3} />}
+            {selectedNoteStudentId && <textarea aria-label="학생 특이사항" value={studentNote} onChange={(event) => updateStudentNote(event.target.value)} placeholder="상담, 과제, 차량 변동 등을 기록하세요." rows={2} />}
             {notes.studentNotes.length > 0 && <ul className="weekly-student-notes">{notes.studentNotes.map(({ studentId, note }) => (
               <li key={studentId}><button type="button" onClick={() => setSelectedNoteStudentId(studentId)}><strong>{studentById(students, studentId)?.name ?? '삭제된 학생'}</strong><span>{note}</span></button></li>
             ))}</ul>}
@@ -1199,9 +1202,6 @@ function WeeklyOperationsPanel({
               </li>
             })}</ul>}
           </div>
-        </div>
-        <div className="weekly-record-save">
-          <button className="button primary" type="button" disabled={!hasChanges} onClick={() => { if (draft) { onSaveMemo(weekStart, draft.base, draft.notes); setDraft(null) } }}><Check size={15} /> 기록 저장</button>
         </div>
         <details className="weekly-attendance">
           <summary>결석 · 보강 <small>결석 {absences.length}건 · 미완료 보강 {visibleMakeups.filter((record) => record.status !== 'completed').length}건</small></summary>

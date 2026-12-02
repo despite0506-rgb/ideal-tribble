@@ -2231,24 +2231,26 @@ body.sidebar-resizing {
 .sidebar-teacher-switcher > div > button.active small { color: rgba(255,255,255,.78); }
 .mobile-teacher-select { display: none; }
 
-.weekly-operations-panel { margin: 12px 0; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: #fff; box-shadow: var(--shadow-sm); }
-.weekly-operations-title { display: flex; width: 100%; min-height: 38px; align-items: center; gap: 8px; padding: 6px 12px; border: 0; background: #fff; color: var(--brand); cursor: pointer; text-align: left; }
+.weekly-operations-panel { margin: 8px 0; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: #fff; box-shadow: var(--shadow-sm); }
+.weekly-operations-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+.weekly-operations-title { display: flex; flex: 1 1 auto; min-height: 38px; align-items: center; gap: 8px; padding: 6px 12px; border: 0; background: #fff; color: var(--brand); cursor: pointer; text-align: left; }
 .weekly-operations-title:hover { background: var(--surface-subtle); }
 .weekly-operations-title:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .weekly-operations-title svg { flex-shrink: 0; }
 .weekly-operations-title svg:last-child { margin-left: auto; }
 .weekly-operations-title strong { color: var(--text); font-size: 13px; white-space: nowrap; }
 .weekly-operations-title small { min-width: 0; color: var(--text-muted); font-size: 11px; }
-.weekly-operations-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; border-block: 1px solid var(--border); }
+.weekly-operations-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 4px 8px; }
+.weekly-operations-actions[hidden] { display: none; }
 .weekly-week-nav { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: 8px; }
 .weekly-week-nav button { display: grid; min-width: 28px; height: 28px; place-items: center; padding: 0 8px; border: 0; border-radius: 5px; color: var(--brand); background: transparent; cursor: pointer; font: inherit; font-size: 11px; font-weight: 700; }
 .weekly-week-nav button:hover,
 .weekly-week-nav button.current { background: #eaf5f1; }
 .weekly-operations-panel .button { min-height: 32px; font-size: 11px; }
-.weekly-operations-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.weekly-operations-grid > div { min-width: 0; padding: 12px 14px; border-left: 1px solid var(--border); }
+.weekly-operations-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--border); }
+.weekly-operations-grid > div { min-width: 0; padding: 7px 10px; border-left: 1px solid var(--border); }
 .weekly-operations-grid > div:first-child { border-left: 0; }
-.weekly-operations-grid h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-size: 13px; }
+.weekly-operations-grid h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 5px; font-size: 13px; }
 .weekly-operations-grid h3 svg { color: var(--brand); }
 .weekly-todos h3 small { margin-left: auto; color: var(--brand); font-size: 10px; }
 .weekly-note-editor { display: flex; flex-direction: column; gap: 6px; }
@@ -2271,10 +2273,9 @@ body.sidebar-resizing {
 .weekly-todos li .completed span { color: var(--text-muted); text-decoration: line-through; }
 .weekly-todos li small { margin-left: 6px; color: var(--text-muted); font-size: 10px; }
 .weekly-todos li button { display: grid; place-items: center; padding: 5px; border: 0; color: var(--danger); background: transparent; cursor: pointer; }
-.weekly-todos p { margin: 8px 0; color: var(--text-muted); font-size: 11px; }
-.weekly-record-save { display: flex; justify-content: flex-end; padding: 0 14px 10px; }
+.weekly-todos p { margin: 4px 0 0; color: var(--text-muted); font-size: 11px; }
 .weekly-attendance { border-top: 1px solid var(--border); background: #fafbf9; }
-.weekly-attendance summary { padding: 8px 14px; color: var(--text); cursor: pointer; font-size: 11px; font-weight: 700; }
+.weekly-attendance summary { padding: 6px 10px; color: var(--text); cursor: pointer; font-size: 11px; font-weight: 700; }
 .weekly-attendance summary small { margin-left: 8px; color: var(--text-muted); font-size: 10px; font-weight: 500; }
 .weekly-attendance-grid { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; padding: 0 14px 10px; }
 .weekly-alert-list,
