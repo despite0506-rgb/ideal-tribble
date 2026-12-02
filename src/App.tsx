@@ -4192,6 +4192,7 @@ function StudentDetail({
   const [familyModalOpen, setFamilyModalOpen] = useState(false)
   const feedbacks = [...student.feedbacks].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
   const rosterTeachers = getRosterTeachers(student)
+  const scheduledTeachers = new Set(lessons.map(({ teacherId }) => teacherId))
   const scheduleConflicts = findStudentLessonConflicts(lessons, allStudents)
   const conflictingLessonIds = new Set(scheduleConflicts.flatMap(({ firstId, secondId }) => [firstId, secondId]))
   const groupLessons = lessons.filter((lesson) => lesson.kind === 'group')
@@ -4243,13 +4244,16 @@ function StudentDetail({
             <small className="student-guardian-summary">등록 {student.registrationDate || '미등록'} · 보호자 {student.guardianName || '미등록'} {student.guardianPhone}</small>
             <fieldset className="student-detail-teacher">
               <legend>담당 선생님</legend>
-              {TEACHERS.map(({ id, index }) => (
-                <label key={id}>
-                  <input type="checkbox" checked={rosterTeachers[id] === true}
-                    onChange={(event) => onSaveTeacher(id, event.target.checked)} />
-                  {teacherNames[index]}
-                </label>
-              ))}
+              {TEACHERS.map(({ id, index }) => {
+                const scheduled = scheduledTeachers.has(id)
+                return (
+                  <label key={id} title={scheduled ? '현재 시간표에 수업이 있습니다.' : undefined}>
+                    <input type="checkbox" checked={scheduled || rosterTeachers[id] === true} disabled={scheduled}
+                      onChange={(event) => onSaveTeacher(id, event.target.checked)} />
+                    {teacherNames[index]}
+                  </label>
+                )
+              })}
             </fieldset>
           </div>
         </div>
