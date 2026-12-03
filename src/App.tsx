@@ -110,6 +110,7 @@ type StudentSortMode = 'registered' | 'name'
 type AppScreen = {
   view: View
   activeTeacherId: TeacherId
+  showAllTeachers?: boolean
   detailStudentId: string | null
   selectedStudentId: Selection
 }
@@ -159,8 +160,15 @@ const TEACHERS: { id: TeacherId; index: 0 | 1 | 2 }[] = [
   { id: 'teacher-2', index: 1 },
   { id: 'teacher-3', index: 2 },
 ]
-const LAB_TEACHER_COLORS = ['#63b8e8', '#e985b0', '#6ab887'] as const
-const LAB_TEACHER_NAMES = ['윤지', '재형', '수빈'] as const
+const TIMETABLE_TEACHER_COLORS = ['#63b8e8', '#e985b0', '#6ab887'] as const
+const TIMETABLE_TEACHER_NAMES = ['윤지', '재형', '수빈'] as const
+function timetableTeacherColors(teacherNames: ScheduleSettings['teacherNames']): Record<TeacherId, string> {
+  return Object.fromEntries(TEACHERS.map(({ id, index }) => {
+    const name = teacherNames[index].replace(/\s/g, '').replace(/(?:t|쌤|선생님)$/i, '')
+    const namedIndex = TIMETABLE_TEACHER_NAMES.findIndex((teacherName) => teacherName === name)
+    return [id, TIMETABLE_TEACHER_COLORS[namedIndex === -1 ? index : namedIndex]]
+  })) as Record<TeacherId, string>
+}
 const SCHOOL_GROUPS = [
   { label: '초등학교', schools: ['청운초', '북삼초', '북평초', '삼육초'] },
   { label: '중학교', schools: ['광희중', '북평중', '예람중', '삼육중'] },
@@ -2252,6 +2260,7 @@ function LessonModal({
   presetWeekday,
   presetKind,
   teacherId,
+  teacherNames,
   transportEnabled,
   onClose,
   onSave,
@@ -2265,6 +2274,7 @@ function LessonModal({
   presetWeekday?: Weekday
   presetKind?: Lesson['kind']
   teacherId: TeacherId
+  teacherNames?: ScheduleSettings['teacherNames']
   transportEnabled: boolean
   onClose: () => void
   onSave: (lessons: Lesson[], keepOpen?: boolean, removedIds?: string[]) => void
@@ -2283,6 +2293,7 @@ function LessonModal({
   const initialWeekday = sourceLesson?.weekday ?? presetWeekday ?? getTodayWeekday()
   const initialStart = minutesToTime(sourceLesson?.startMinute ?? 15 * 60)
   const initialEnd = minutesToTime(sourceLesson?.endMinute ?? 15 * 60 + 50)
+  const [selectedTeacherId, setSelectedTeacherId] = useState(teacherId)
   const [kind, setKind] = useState<Lesson['kind']>(sourceLesson?.kind ?? presetKind ?? 'individual')
   const [selectedWeekdays, setSelectedWeekdays] = useState<Weekday[]>(() => sourceDays.length ? sourceDays.map((item) => item.weekday) : [initialWeekday])
   const start = initialStart
@@ -2410,7 +2421,7 @@ function LessonModal({
       kind,
       groupSeriesId,
       individualSeriesId,
-      teacherId: lesson?.teacherId ?? teacherId,
+      teacherId: lesson?.teacherId ?? selectedTeacherId,
       label: label.trim(),
       color: color || undefined,
       colorMode: color ? 'custom' : 'auto',
@@ -2491,6 +2502,12 @@ function LessonModal({
     <ModalFrame title={lesson ? '수업 정보 수정' : templateLesson ? '복사한 수업 붙여넣기' : '새 수업 등록'} eyebrow="주간 시간표" onClose={onClose} wide>
       <form onSubmit={submit}>
         <div className="modal-body">
+          {!lesson && teacherNames && <label className="field">
+            <span>담당 선생님</span>
+            <select value={selectedTeacherId} onChange={(event) => setSelectedTeacherId(event.target.value as TeacherId)}>
+              {TEACHERS.map(({ id, index }) => <option key={id} value={id}>{teacherNames[index]}</option>)}
+            </select>
+          </label>}
           <fieldset className="segmented-field">
             <legend>수업 유형</legend>
             <div className="segmented-control">
@@ -3870,11 +3887,7 @@ function ScheduleLabPage({ drafts, liveLessons, students, settings, teacherNames
   const conflicts = draft ? findStudentLessonConflicts(draft.lessons, allStudents) : []
   const conflictIds = new Set(conflicts.flatMap((conflict) => [conflict.firstId, conflict.secondId]))
   const shownLessons = draft?.lessons.filter((lesson) => teacherFilter === 'all' || lesson.teacherId === teacherFilter) ?? []
-  const teacherColors = Object.fromEntries(TEACHERS.map(({ id, index }) => {
-    const name = teacherNames[index].replace(/\s/g, '').replace(/(?:t|쌤|선생님)$/i, '')
-    const namedIndex = LAB_TEACHER_NAMES.findIndex((teacherName) => teacherName === name)
-    return [id, LAB_TEACHER_COLORS[namedIndex === -1 ? index : namedIndex]]
-  }))
+  const teacherColors = timetableTeacherColors(teacherNames)
   const timelineLessons = shownLessons.map((lesson) => {
     const color = teacherFilter === 'all'
       ? teacherColors[lesson.teacherId]
@@ -4461,6 +4474,7 @@ export default function App() {
   const [initialScreen] = useState(() => readAppHistoryEntry(window.history.state)?.screen ?? DEFAULT_APP_SCREEN)
   const [view, setView] = useState(initialScreen.view)
   const [activeTeacherId, setActiveTeacherId] = useState(initialScreen.activeTeacherId)
+  const [showAllTeachers, setShowAllTeachers] = useState(initialScreen.showAllTeachers ?? false)
   const [teacherHighlights, setTeacherHighlights] = useState<Set<TeacherId> | null>(null)
   const highlightedTeachers = useMemo(() => teacherHighlights ?? new Set([activeTeacherId]), [teacherHighlights, activeTeacherId])
   const toggleTeacherHighlight = (teacherId: TeacherId) => {
@@ -4502,9 +4516,10 @@ export default function App() {
 
   useEffect(() => {
     const restoreScreen = (event: PopStateEvent) => {
-      const { view, activeTeacherId, detailStudentId, selectedStudentId } = readAppHistoryEntry(event.state)?.screen ?? DEFAULT_APP_SCREEN
+      const { view, activeTeacherId, showAllTeachers, detailStudentId, selectedStudentId } = readAppHistoryEntry(event.state)?.screen ?? DEFAULT_APP_SCREEN
       setView(view)
       setActiveTeacherId(activeTeacherId)
+      setShowAllTeachers(showAllTeachers ?? false)
       setDetailStudentId(detailStudentId)
       setSelectedStudentId(selectedStudentId)
       setScheduleFullscreen(false)
@@ -4517,15 +4532,16 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    const screen = { view, activeTeacherId, detailStudentId, selectedStudentId }
+    const screen = { view, activeTeacherId, showAllTeachers, detailStudentId, selectedStudentId }
     const current = readAppHistoryEntry(window.history.state)
     if (!current) {
       window.history.replaceState({ ...window.history.state, academyScreen: { screen, depth: 0 } }, '')
     } else if (view !== current.screen.view || activeTeacherId !== current.screen.activeTeacherId
+      || showAllTeachers !== (current.screen.showAllTeachers ?? false)
       || detailStudentId !== current.screen.detailStudentId || selectedStudentId !== current.screen.selectedStudentId) {
       window.history.pushState({ academyScreen: { screen, depth: current.depth + 1 } }, '')
     }
-  }, [view, activeTeacherId, detailStudentId, selectedStudentId])
+  }, [view, activeTeacherId, showAllTeachers, detailStudentId, selectedStudentId])
 
   const goBack = () => {
     if ((readAppHistoryEntry(window.history.state)?.depth ?? 0) > 0) window.history.back()
@@ -4646,7 +4662,18 @@ export default function App() {
   const selectedStudent = selectedStudentId === 'all' ? undefined : studentById(appState.students, selectedStudentId)
   const detailStudent = detailStudentId ? studentById(appState.students, detailStudentId) : undefined
   const activeTeacherName = scheduleSettings.teacherNames[TEACHERS.find((teacher) => teacher.id === activeTeacherId)?.index ?? 0]
-  const visibleLessons = selectedStudent ? lessonsForStudent(teacherLessons, selectedStudent.id) : teacherLessons
+  const scheduleLessons = showAllTeachers ? appState.lessons : teacherLessons
+  const visibleLessons = selectedStudent ? lessonsForStudent(scheduleLessons, selectedStudent.id) : scheduleLessons
+  const teacherColors = timetableTeacherColors(scheduleSettings.teacherNames)
+  const displayLessons = showAllTeachers
+    ? visibleLessons.map((lesson) => ({ ...lesson, color: teacherColors[lesson.teacherId], colorMode: 'custom' as const }))
+    : visibleLessons
+  const selectTeacherSchedule = (teacher: TeacherId | 'all') => {
+    setShowAllTeachers(teacher === 'all')
+    if (teacher === 'all') setSelectedStudentId('all')
+    else setActiveTeacherId(teacher)
+    setView('schedule')
+  }
   const displayedWeekdays = getScheduleColumns(scheduleSettings.weekendMode).flatMap((column) => column.weekdays)
   const outsideDisplayCount = visibleLessons.filter((lesson) => (
     !displayedWeekdays.includes(lesson.weekday)
@@ -5151,6 +5178,7 @@ export default function App() {
     setSelectedStudentId('all')
     setDetailStudentId(null)
     setActiveTeacherId('teacher-1')
+    setShowAllTeachers(false)
     setTeacherHighlights(null)
     lessonMoveHistoryRef.current = []
     setCanUndoLessonMove(false)
@@ -5252,10 +5280,13 @@ export default function App() {
         </div>
         <section className="sidebar-teacher-switcher" aria-label="선생님 시간표 선택">
           <header><span>선생님 시간표</span><button type="button" onClick={() => setNameSettingsOpen(true)} aria-label="학원과 선생님 이름 설정"><Settings2 size={13} /></button></header>
-          <div>{TEACHERS.map((teacher) => {
-            const lessonCount = appState.lessons.filter((lesson) => lesson.teacherId === teacher.id).length
-            return <button type="button" key={teacher.id} className={activeTeacherId === teacher.id ? 'active' : ''} onClick={() => { setActiveTeacherId(teacher.id); setView('schedule') }} aria-pressed={activeTeacherId === teacher.id}><span>{scheduleSettings.teacherNames[teacher.index]}</span><small>{lessonCount}개</small></button>
-          })}</div>
+          <div>
+            <button type="button" className={showAllTeachers ? 'active' : ''} onClick={() => selectTeacherSchedule('all')} aria-pressed={showAllTeachers}>전체 시간표</button>
+            {TEACHERS.map((teacher) => {
+              const lessonCount = appState.lessons.filter((lesson) => lesson.teacherId === teacher.id).length
+              return <button type="button" key={teacher.id} className={!showAllTeachers && activeTeacherId === teacher.id ? 'active' : ''} onClick={() => selectTeacherSchedule(teacher.id)} aria-pressed={!showAllTeachers && activeTeacherId === teacher.id}><span>{scheduleSettings.teacherNames[teacher.index]}</span><small>{lessonCount}개</small></button>
+            })}
+          </div>
         </section>
         <nav className="main-nav" aria-label="주 메뉴">
           <button type="button" className={view === 'schedule' ? 'active' : ''} onClick={() => setView('schedule')}>
@@ -5292,11 +5323,11 @@ export default function App() {
             onClick={() => { setSelectedStudentId('all'); setView('schedule') }}
           >
             <span className="all-avatar"><CalendarDays size={15} /></span>
-            <span><strong>전체 시간표</strong><small>{teacherLessons.length}개 수업</small></span>
+            <span><strong>전체 시간표</strong><small>{scheduleLessons.length}개 수업</small></span>
             {selectedStudentId === 'all' && <Check size={15} />}
           </button>
           {filteredStudents.map((student) => {
-            const count = lessonsForStudent(teacherLessons, student.id).length
+            const count = lessonsForStudent(scheduleLessons, student.id).length
             return (
               <button
                 type="button"
@@ -5345,7 +5376,7 @@ export default function App() {
           <div className="mobile-brand"><span>{scheduleSettings.academyName.trim().slice(0, 1) || '학'}</span><strong>{scheduleSettings.academyName}</strong></div>
           <div className="topbar-title">
             <h1>{view === 'schedule'
-              ? (selectedStudent ? `${selectedStudent.name} · ${activeTeacherName}` : `${activeTeacherName} 시간표`)
+              ? (selectedStudent ? `${selectedStudent.name} · ${showAllTeachers ? '전체' : activeTeacherName}` : showAllTeachers ? '전체 시간표' : `${activeTeacherName} 시간표`)
               : view === 'lab' ? '실험실'
               : view === 'groups'
                 ? `${activeTeacherName} 그룹 수업`
@@ -5360,7 +5391,7 @@ export default function App() {
                   : view === 'student' ? '수업 현황과 피드백, Notion 연결을 관리하세요.' : '학생 정보와 개인별 수업 현황을 관리하세요.'}</p>}
           </div>
           <button type="button" className="mobile-lab-button" onClick={() => setView(view === 'lab' ? 'schedule' : 'lab')} aria-label={view === 'lab' ? '실제 시간표로 돌아가기' : '실험실 열기'}><Beaker size={17} /></button>
-          <label className="mobile-teacher-select"><span className="sr-only">선생님 시간표</span><select value={activeTeacherId} onChange={(event) => { setActiveTeacherId(event.target.value as TeacherId); setView('schedule') }}>{TEACHERS.map((teacher) => <option value={teacher.id} key={teacher.id}>{scheduleSettings.teacherNames[teacher.index]}</option>)}</select></label>
+          <label className="mobile-teacher-select"><span className="sr-only">선생님 시간표</span><select value={showAllTeachers ? 'all' : activeTeacherId} onChange={(event) => selectTeacherSchedule(event.target.value as TeacherId | 'all')}><option value="all">전체</option>{TEACHERS.map((teacher) => <option value={teacher.id} key={teacher.id}>{scheduleSettings.teacherNames[teacher.index]}</option>)}</select></label>
           {view !== 'attendance' && view !== 'payments' && view !== 'lab' && (
             <button type="button" className="button primary top-add" onClick={() => {
               if (view === 'students') setBulkStudentModalOpen(true)
@@ -5432,12 +5463,15 @@ export default function App() {
                 <div>
                   <h2>{selectedStudent ? `${selectedStudent.name}의 주간 시간표` : '주간 수업 현황'}</h2>
                   {selectedStudent && <p>{selectedStudent.school} {selectedStudent.grade}</p>}
+                  {showAllTeachers && <ul className="schedule-teacher-legend" aria-label="선생님별 수업 색상">
+                    {TEACHERS.map(({ id, index }) => <li key={id}><span style={{ background: teacherColors[id] }} />{scheduleSettings.teacherNames[index]}</li>)}
+                  </ul>}
                 </div>
                 <div className="toolbar-actions">
                   {scheduleSettings.transportEnabled && selectedStudent && <RidePills transport={selectedStudent.defaultTransport} />}
                   {canUndoLessonMove && <button type="button" className="schedule-settings-button undo-move-button" onClick={undoLessonMove} aria-keyshortcuts="Control+Z Meta+Z" title="마지막 드래그 이동 되돌리기 (Ctrl+Z / ⌘Z)"><RotateCcw size={15} /><span>이동 되돌리기</span></button>}
                   {copiedLessonId && <button type="button" className="schedule-settings-button paste-lesson-button" onClick={() => setLessonModal({ open: true, templateLessonId: copiedLessonId })}><Copy size={15} /><span>붙여넣기</span></button>}
-                  <button type="button" className="schedule-settings-button merge-lessons-button" disabled={teacherLessons.length < 2} onClick={() => setMergeLessonsOpen(true)} title={teacherLessons.length < 2 ? '합칠 수업이 2개 이상 필요합니다.' : '여러 수업의 학생을 합쳐 새 시간으로 설정'}><GitMerge size={15} /><span>수업 합치기</span></button>
+                  {!showAllTeachers && <button type="button" className="schedule-settings-button merge-lessons-button" disabled={teacherLessons.length < 2} onClick={() => setMergeLessonsOpen(true)} title={teacherLessons.length < 2 ? '합칠 수업이 2개 이상 필요합니다.' : '여러 수업의 학생을 합쳐 새 시간으로 설정'}><GitMerge size={15} /><span>수업 합치기</span></button>}
                   <button type="button" className="schedule-settings-button term-schedule-button" aria-label="학기 시간표 저장" title="학기 시간표 저장" onClick={() => setTermScheduleMode('save')}><Save size={15} /><span>시간표 저장</span></button>
                   <button type="button" className="schedule-settings-button term-schedule-button" aria-label="학기 시간표 불러오기" title="학기 시간표 불러오기" onClick={() => setTermScheduleMode('load')}><FolderOpen size={15} /><span>시간표 불러오기</span></button>
                   <button type="button" className="schedule-settings-button" onClick={() => printPageMode('print-schedule')}><Download size={15} /><span>인쇄</span></button>
@@ -5572,12 +5606,12 @@ export default function App() {
                 <>
                   <div className="desktop-schedule">
                     {scheduleDisplay === 'timeline' ? (
-                      <Timeline lessons={visibleLessons} students={appState.students} settings={scheduleSettings} closures={appState.holidayClosures} onOpenLesson={setAttendanceModalLessonId} onAddAt={(weekday) => openNewLesson(weekday)} onMoveLesson={moveLesson} />
+                      <Timeline lessons={displayLessons} students={appState.students} settings={scheduleSettings} closures={appState.holidayClosures} onOpenLesson={setAttendanceModalLessonId} onAddAt={(weekday) => openNewLesson(weekday)} onMoveLesson={moveLesson} />
                     ) : (
-                      <LessonList lessons={visibleLessons} students={appState.students} weekendMode={scheduleSettings.weekendMode} selectedDay={selectedDay} onSelectDay={setSelectedDay} onOpenLesson={setAttendanceModalLessonId} transportEnabled={scheduleSettings.transportEnabled} gradeColors={scheduleSettings.studentGradeColors} closures={appState.holidayClosures} />
+                      <LessonList lessons={displayLessons} students={appState.students} weekendMode={scheduleSettings.weekendMode} selectedDay={selectedDay} onSelectDay={setSelectedDay} onOpenLesson={setAttendanceModalLessonId} transportEnabled={scheduleSettings.transportEnabled} gradeColors={scheduleSettings.studentGradeColors} closures={appState.holidayClosures} />
                     )}
                   </div>
-                  <LessonList mobileOnly lessons={visibleLessons} students={appState.students} weekendMode={scheduleSettings.weekendMode} selectedDay={selectedDay} onSelectDay={setSelectedDay} onOpenLesson={setAttendanceModalLessonId} transportEnabled={scheduleSettings.transportEnabled} gradeColors={scheduleSettings.studentGradeColors} closures={appState.holidayClosures} />
+                  <LessonList mobileOnly lessons={displayLessons} students={appState.students} weekendMode={scheduleSettings.weekendMode} selectedDay={selectedDay} onSelectDay={setSelectedDay} onOpenLesson={setAttendanceModalLessonId} transportEnabled={scheduleSettings.transportEnabled} gradeColors={scheduleSettings.studentGradeColors} closures={appState.holidayClosures} />
                 </>
               )}
             </section>
@@ -5748,6 +5782,7 @@ export default function App() {
           presetWeekday={lessonModal.presetWeekday}
           presetKind={lessonModal.presetKind}
           teacherId={activeTeacherId}
+          teacherNames={view === 'schedule' && showAllTeachers ? scheduleSettings.teacherNames : undefined}
           transportEnabled={scheduleSettings.transportEnabled}
           onClose={() => setLessonModal({ open: false })}
           onSave={saveLessons}

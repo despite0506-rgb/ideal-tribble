@@ -5315,3 +5315,7 @@ button.selected-student-chip {
   .student-enrollment-charts { grid-template-columns: 1fr; }
   .student-enrollment-charts > section + section { border-top: 1px solid var(--border); border-left: 0; }
 }
+
+.schedule-teacher-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0 0; padding: 0; list-style: none; color: var(--text-muted); font-size: 11px; }
+.schedule-teacher-legend li { display: flex; align-items: center; gap: 4px; }
+.schedule-teacher-legend li > span { width: 8px; height: 8px; border-radius: 50%; }
