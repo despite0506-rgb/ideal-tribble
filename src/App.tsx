@@ -1214,7 +1214,9 @@ function WeeklyOperationsPanel({
         <div className="weekly-operations-grid">
           <div className="weekly-note-editor">
             <h3><BookOpen size={16} /> 학교 진도</h3>
-            <textarea aria-label="학교 진도" value={notes.schoolProgress} onChange={(event) => editNotes({ ...notes, schoolProgress: event.target.value })} placeholder="학교나 학년별 단원, 시험 범위를 기록하세요." rows={2} />
+            <div className="weekly-growing-note" data-note={notes.schoolProgress}>
+              <textarea aria-label="학교 진도" value={notes.schoolProgress} onChange={(event) => editNotes({ ...notes, schoolProgress: event.target.value })} placeholder="학교나 학년별 단원, 시험 범위를 기록하세요." rows={2} />
+            </div>
           </div>
           <div className="weekly-note-editor">
             <h3><UsersRound size={16} /> 학생별 특이사항</h3>

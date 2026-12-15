@@ -2247,11 +2247,22 @@ body.sidebar-resizing {
 .weekly-todos h3 small { margin-left: auto; color: var(--brand); font-size: 10px; }
 .weekly-note-editor { display: flex; flex-direction: column; gap: 6px; }
 .weekly-note-editor h3 { margin-bottom: 2px; }
+.weekly-growing-note::after,
 .weekly-note-editor textarea,
 .weekly-note-editor select,
 .weekly-todos form input,
 .weekly-makeup-list input { width: 100%; min-width: 0; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: #fff; font: inherit; font-size: 12px; }
 .weekly-note-editor textarea { resize: vertical; line-height: 1.5; }
+.weekly-growing-note { display: grid; min-width: 0; }
+.weekly-growing-note::after,
+.weekly-growing-note textarea {
+  grid-area: 1 / 1;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.weekly-growing-note::after { content: attr(data-note) " "; visibility: hidden; }
+.weekly-growing-note textarea { resize: none; overflow: hidden; }
 .weekly-student-notes,
 .weekly-todos ul { display: grid; gap: 4px; max-height: 144px; overflow: auto; margin: 0; padding: 0; list-style: none; }
 .weekly-student-notes li { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 6px; background: #f5f8f7; font-size: 11px; }
