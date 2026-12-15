@@ -1160,6 +1160,7 @@ function WeeklyOperationsPanel({
 }) {
   const [draft, setDraft] = useState<{ base: WeeklyNotes; notes: WeeklyNotes } | null>(null)
   const [selectedNoteStudentId, setSelectedNoteStudentId] = useState('')
+  const studentNoteInput = useRef<HTMLTextAreaElement>(null)
   const [todoText, setTodoText] = useState('')
   const [holidayOpen, setHolidayOpen] = useState(false)
   const savedNotes = weeklyNotes(memo)
@@ -1222,10 +1223,25 @@ function WeeklyOperationsPanel({
               {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
               {notes.studentNotes.filter(({ studentId }) => !studentById(students, studentId)).map(({ studentId }) => <option key={studentId} value={studentId}>삭제된 학생</option>)}
             </select>
-            {selectedNoteStudentId && <textarea aria-label="학생 특이사항" value={studentNote} onChange={(event) => updateStudentNote(event.target.value)} placeholder="상담, 과제, 차량 변동 등을 기록하세요." rows={2} />}
-            {notes.studentNotes.length > 0 && <ul className="weekly-student-notes">{notes.studentNotes.map(({ studentId, note }) => (
-              <li key={studentId}><button type="button" onClick={() => setSelectedNoteStudentId(studentId)}><strong>{studentById(students, studentId)?.name ?? '삭제된 학생'}</strong><span>{note}</span></button></li>
-            ))}</ul>}
+            {selectedNoteStudentId && <textarea ref={studentNoteInput} aria-label="학생 특이사항" value={studentNote} onChange={(event) => updateStudentNote(event.target.value)} placeholder="상담, 과제, 차량 변동 등을 기록하세요." rows={2} />}
+            {notes.studentNotes.length > 0 && <ul className="weekly-student-notes">{notes.studentNotes.map(({ studentId, note }) => {
+              const name = studentById(students, studentId)?.name ?? '삭제된 학생'
+              return (
+                <li key={studentId}>
+                  <div><strong>{name}</strong><span>{note}</span></div>
+                  <div className="weekly-student-note-actions">
+                    <button type="button" aria-label={`${name} 특이사항 수정`} onClick={() => {
+                      setSelectedNoteStudentId(studentId)
+                      requestAnimationFrame(() => studentNoteInput.current?.focus())
+                    }}>수정</button>
+                    <button type="button" aria-label={`${name} 특이사항 삭제`} onClick={() => {
+                      editNotes({ ...notes, studentNotes: notes.studentNotes.filter((item) => item.studentId !== studentId) })
+                      if (selectedNoteStudentId === studentId) setSelectedNoteStudentId('')
+                    }}>삭제</button>
+                  </div>
+                </li>
+              )
+            })}</ul>}
             {(notes.note || savedNotes.note) && <label className="weekly-legacy-note">기존 주간 메모
               <textarea value={notes.note} onChange={(event) => editNotes({ ...notes, note: event.target.value })} rows={2} />
             </label>}
