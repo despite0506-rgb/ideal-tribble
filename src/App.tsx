@@ -1141,13 +1141,15 @@ function MonthlyEvents({ month, events, onChangeMonth, onSave, onDelete }: {
   onSave: (event: MonthlyEvent) => void
   onDelete: (id: string) => void
 }) {
-  const [date, setDate] = useState('')
+  const [day, setDay] = useState('')
+  const [year, monthNumber] = month.split('-').map(Number)
+  const daysInMonth = new Date(year!, monthNumber!, 0).getDate()
   const [title, setTitle] = useState('')
   const [editing, setEditing] = useState<MonthlyEvent | null>(null)
   const visible = events.filter((event) => event.date.startsWith(month + '-'))
     .sort((a, b) => a.date.localeCompare(b.date))
   const clear = () => {
-    setDate('')
+    setDay('')
     setTitle('')
     setEditing(null)
   }
@@ -1160,14 +1162,19 @@ function MonthlyEvents({ month, events, onChangeMonth, onSave, onDelete }: {
     </h3>
     <form onSubmit={(event) => {
       event.preventDefault()
-      if (!date || !title.trim()) return
+      if (!day || Number(day) > daysInMonth || !title.trim()) return
+      const date = `${month}-${day.padStart(2, '0')}`
       onSave({ id: editing?.id ?? createId('monthly-event'), date, title: title.trim(), highlighted: events.find(({ id }) => id === editing?.id)?.highlighted ?? false })
-      onChangeMonth(date.slice(0, 7))
       clear()
     }}>
-      <input type="date" aria-label="일정 날짜" value={date} onChange={(event) => setDate(event.target.value)} required />
+      <select aria-label="일정 날짜" value={day} onChange={(event) => setDay(event.target.value)} required>
+        <option value="">며칠</option>
+        {Array.from({ length: daysInMonth }, (_, index) => index + 1).map((number) => (
+          <option key={number} value={number}>{number}일</option>
+        ))}
+      </select>
       <input aria-label="일정 내용" placeholder="방학, 개학, 시험, 단원평가 등" value={title} onChange={(event) => setTitle(event.target.value)} required />
-      <button className="button secondary" type="submit" disabled={!date || !title.trim()}>{editing ? '저장' : '추가'}</button>
+      <button className="button secondary" type="submit" disabled={!day || !title.trim()}>{editing ? '저장' : '추가'}</button>
       {editing && <button className="button secondary" type="button" onClick={clear}>취소</button>}
     </form>
     {visible.length > 0 && <ul>{visible.map((event) => <li key={event.id} className={event.highlighted ? 'is-highlighted' : undefined}>
@@ -1178,7 +1185,7 @@ function MonthlyEvents({ month, events, onChangeMonth, onSave, onDelete }: {
           onClick={() => onSave({ ...event, highlighted: !event.highlighted })}>{event.highlighted ? '★' : '☆'}</button>
         <button type="button" aria-label={`${event.title} 수정`} onClick={() => {
           setEditing(event)
-          setDate(event.date)
+          setDay(String(Number(event.date.slice(-2))))
           setTitle(event.title)
         }}>수정</button>
         <button type="button" aria-label={`${event.title} 삭제`} onClick={() => {

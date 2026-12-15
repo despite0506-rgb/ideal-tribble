@@ -5339,8 +5339,9 @@ button.selected-student-chip {
 .weekly-monthly-events h3 { flex-wrap: wrap; justify-content: flex-start; }
 .weekly-monthly-events h3 input { margin-left: auto; }
 .weekly-monthly-events form { display: flex; flex-wrap: wrap; gap: 5px; }
-.weekly-monthly-events input { min-width: 0; padding: 5px 6px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: #fff; font: inherit; font-size: 11px; }
-.weekly-monthly-events form input:not([type="date"]) { flex: 1 1 120px; }
+.weekly-monthly-events input,
+.weekly-monthly-events select { min-width: 0; padding: 5px 6px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: #fff; font: inherit; font-size: 11px; }
+.weekly-monthly-events form input { flex: 1 1 120px; }
 .weekly-monthly-events ul { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
 .weekly-monthly-events li { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 4px 6px; border-radius: 6px; background: #f5f8f7; font-size: 11px; }
 .weekly-monthly-events li.is-highlighted { background: #fff1c7; color: #604207; font-weight: 700; }
