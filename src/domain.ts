@@ -717,6 +717,16 @@ export function validateState(value: unknown): value is AppState {
       if (typeof payment.updatedAt !== 'string') return false
     }
   }
+  if (state.monthlyEvents !== undefined) {
+    if (!Array.isArray(state.monthlyEvents)) return false
+    const ids = new Set<string>()
+    for (const event of state.monthlyEvents) {
+      if (!event || typeof event.id !== 'string' || ids.has(event.id)) return false
+      if (typeof event.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(event.date)) return false
+      if (typeof event.title !== 'string' || !event.title.trim() || typeof event.highlighted !== 'boolean') return false
+      ids.add(event.id)
+    }
+  }
   if (state.weeklyMemos !== undefined) {
     if (!Array.isArray(state.weeklyMemos)) return false
     const ids = new Set<string>()

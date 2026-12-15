@@ -2239,7 +2239,7 @@ body.sidebar-resizing {
 .weekly-week-nav button:hover,
 .weekly-week-nav button.current { background: #eaf5f1; }
 .weekly-operations-panel .button { min-height: 32px; font-size: 11px; }
-.weekly-operations-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--border); }
+.weekly-operations-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 2fr) minmax(0, 4fr); border-top: 1px solid var(--border); }
 .weekly-operations-grid > div { min-width: 0; padding: 7px 10px; border-left: 1px solid var(--border); }
 .weekly-operations-grid > div:first-child { border-left: 0; }
 .weekly-operations-grid h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 5px; font-size: 13px; }
@@ -5334,3 +5334,15 @@ button.selected-student-chip {
 .schedule-teacher-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0 0; padding: 0; list-style: none; color: var(--text-muted); font-size: 11px; }
 .schedule-teacher-legend li { display: flex; align-items: center; gap: 4px; }
 .schedule-teacher-legend li > span { width: 8px; height: 8px; border-radius: 50%; }
+
+
+.weekly-monthly-events h3 { flex-wrap: wrap; justify-content: flex-start; }
+.weekly-monthly-events h3 input { margin-left: auto; }
+.weekly-monthly-events form { display: flex; flex-wrap: wrap; gap: 5px; }
+.weekly-monthly-events input { min-width: 0; padding: 5px 6px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: #fff; font: inherit; font-size: 11px; }
+.weekly-monthly-events form input:not([type="date"]) { flex: 1 1 120px; }
+.weekly-monthly-events ul { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.weekly-monthly-events li { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 4px 6px; border-radius: 6px; background: #f5f8f7; font-size: 11px; }
+.weekly-monthly-events li.is-highlighted { background: #fff1c7; color: #604207; font-weight: 700; }
+.weekly-monthly-events li time { flex-shrink: 0; }
+.weekly-monthly-events li > span { flex: 1 1 72px; min-width: 0; overflow-wrap: anywhere; }

@@ -130,3 +130,9 @@ describe('시간표 설정', () => {
     expect(parseScheduleSettings({ ...DEFAULT_SCHEDULE_SETTINGS, density: 'compact' })?.density).toBe('compact')
   })
 })
+
+it('keeps dated monthly events and their highlight on load', () => {
+  const monthlyEvents = [{ id: 'winter-break', date: '2027-01-08', title: '겨울방학', highlighted: true }]
+  expect(parseAppState({ ...DEMO_STATE, monthlyEvents })?.monthlyEvents).toEqual(monthlyEvents)
+  expect(parseAppState({ ...DEMO_STATE, monthlyEvents: undefined })?.monthlyEvents).toEqual([])
+})

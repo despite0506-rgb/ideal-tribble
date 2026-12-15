@@ -97,7 +97,7 @@ import {
   type LessonValidationIssue,
 } from './domain'
 import { loadScheduleSettings, loadState, resetState, saveScheduleSettings, saveState } from './storage'
-import type { AppState, AttendanceRecord, AttendanceSession, AttendanceStatus, DraftStudent, FeedbackEntry, HolidayClosure, LearningRecord, LearningRecordType, Lesson, LessonDraft, MakeupRecord, PaymentMethod, PaymentRecord, PaymentStatus, ScheduleBackup, ScheduleDraft, ScheduleSettings, Student, StudentSubject, TeacherId, Transport, Weekday, WeeklyMemo, WeeklyTodo, WeekendMode } from './types'
+import type { AppState, AttendanceRecord, AttendanceSession, AttendanceStatus, DraftStudent, FeedbackEntry, HolidayClosure, LearningRecord, LearningRecordType, Lesson, LessonDraft, MakeupRecord, MonthlyEvent, PaymentMethod, PaymentRecord, PaymentStatus, ScheduleBackup, ScheduleDraft, ScheduleSettings, Student, StudentSubject, TeacherId, Transport, Weekday, WeeklyMemo, WeeklyTodo, WeekendMode } from './types'
 import { appendAutomaticBackup, lessonsFromBackup, moveStudentToTeacher } from './scheduleManagement'
 import { useCloudSync, type CloudPhase } from './useCloudSync'
 import { applyWeeklyNotesEdits, fillFromPreviousWeek, todosForWeek, weeklyNotes, type WeeklyNotes } from './weeklyRecords'
@@ -1134,10 +1134,68 @@ function HolidayClosureModal({ closures, onClose, onAdd, onDelete }: { closures:
   )
 }
 
+function MonthlyEvents({ month, events, onChangeMonth, onSave, onDelete }: {
+  month: string
+  events: MonthlyEvent[]
+  onChangeMonth: (month: string) => void
+  onSave: (event: MonthlyEvent) => void
+  onDelete: (id: string) => void
+}) {
+  const [date, setDate] = useState('')
+  const [title, setTitle] = useState('')
+  const [editing, setEditing] = useState<MonthlyEvent | null>(null)
+  const visible = events.filter((event) => event.date.startsWith(month + '-'))
+    .sort((a, b) => a.date.localeCompare(b.date))
+  const clear = () => {
+    setDate('')
+    setTitle('')
+    setEditing(null)
+  }
+
+  return <div className="weekly-monthly-events">
+    <h3><CalendarDays size={16} /> 이달의 주요 일정
+      <input type="month" aria-label="일정 월 선택" value={month} onChange={(event) => {
+        if (event.target.value) { onChangeMonth(event.target.value); clear() }
+      }} />
+    </h3>
+    <form onSubmit={(event) => {
+      event.preventDefault()
+      if (!date || !title.trim()) return
+      onSave({ id: editing?.id ?? createId('monthly-event'), date, title: title.trim(), highlighted: events.find(({ id }) => id === editing?.id)?.highlighted ?? false })
+      onChangeMonth(date.slice(0, 7))
+      clear()
+    }}>
+      <input type="date" aria-label="일정 날짜" value={date} onChange={(event) => setDate(event.target.value)} required />
+      <input aria-label="일정 내용" placeholder="방학, 개학, 시험, 단원평가 등" value={title} onChange={(event) => setTitle(event.target.value)} required />
+      <button className="button secondary" type="submit" disabled={!date || !title.trim()}>{editing ? '저장' : '추가'}</button>
+      {editing && <button className="button secondary" type="button" onClick={clear}>취소</button>}
+    </form>
+    {visible.length > 0 && <ul>{visible.map((event) => <li key={event.id} className={event.highlighted ? 'is-highlighted' : undefined}>
+      <time dateTime={event.date}>{koreanDateLabel(event.date)}</time>
+      <span>{event.title}</span>
+      <div className="weekly-student-note-actions">
+        <button type="button" aria-label={`${event.title} 강조`} aria-pressed={event.highlighted}
+          onClick={() => onSave({ ...event, highlighted: !event.highlighted })}>{event.highlighted ? '★' : '☆'}</button>
+        <button type="button" aria-label={`${event.title} 수정`} onClick={() => {
+          setEditing(event)
+          setDate(event.date)
+          setTitle(event.title)
+        }}>수정</button>
+        <button type="button" aria-label={`${event.title} 삭제`} onClick={() => {
+          if (!window.confirm('이 일정을 삭제할까요?')) return
+          onDelete(event.id)
+          if (editing?.id === event.id) clear()
+        }}>삭제</button>
+      </div>
+    </li>)}</ul>}
+  </div>
+}
+
 function WeeklyOperationsPanel({
-  expanded, onToggle, weekStart, currentWeekStart, memo, previousMemo, todos, absences, makeups, closures, students,
+  monthlyEvents, expanded, onToggle, weekStart, currentWeekStart, memo, previousMemo, todos, absences, makeups, closures, students,
   onChangeWeek, onSaveMemo, onAddTodo, onToggleTodo, onDeleteTodo, onUpdateMakeup, onAddHoliday, onDeleteHoliday,
 }: {
+  monthlyEvents: React.ReactNode
   expanded: boolean
   onToggle: () => void
   weekStart: string
@@ -1212,12 +1270,7 @@ function WeeklyOperationsPanel({
       </header>
       <div id="weekly-record-content" hidden={!expanded}>
         <div className="weekly-operations-grid">
-          <div className="weekly-note-editor">
-            <h3><BookOpen size={16} /> 학교 진도</h3>
-            <div className="weekly-growing-note" data-note={notes.schoolProgress}>
-              <textarea aria-label="학교 진도" value={notes.schoolProgress} onChange={(event) => editNotes({ ...notes, schoolProgress: event.target.value })} placeholder="학교나 학년별 단원, 시험 범위를 기록하세요." rows={2} />
-            </div>
-          </div>
+          {monthlyEvents}
           <div className="weekly-note-editor">
             <h3><UsersRound size={16} /> 학생별 특이사항</h3>
             <select aria-label="특이사항을 기록할 학생" value={selectedNoteStudentId} onChange={(event) => setSelectedNoteStudentId(event.target.value)}>
@@ -1244,6 +1297,12 @@ function WeeklyOperationsPanel({
                 </li>
               )
             })}</ul>}
+            {(notes.schoolProgress || savedNotes.schoolProgress) && <details className="weekly-legacy-note">
+              <summary>기존 학교 진도</summary>
+            <div className="weekly-growing-note" data-note={notes.schoolProgress}>
+              <textarea aria-label="학교 진도" value={notes.schoolProgress} onChange={(event) => editNotes({ ...notes, schoolProgress: event.target.value })} placeholder="학교나 학년별 단원, 시험 범위를 기록하세요." rows={2} />
+            </div>
+            </details>}
             {(notes.note || savedNotes.note) && <label className="weekly-legacy-note">기존 주간 메모
               <textarea value={notes.note} onChange={(event) => editNotes({ ...notes, note: event.target.value })} rows={2} />
             </label>}
@@ -4527,6 +4586,7 @@ export default function App() {
   const [gradeColorsOpen, setGradeColorsOpen] = useState(false)
   const [studentSubjectsModalOpen, setStudentSubjectsModalOpen] = useState(false)
   const [nameSettingsOpen, setNameSettingsOpen] = useState(false)
+  const [monthlyEventMonth, setMonthlyEventMonth] = useState(() => dateToInputValue(new Date()).slice(0, 7))
   const [weeklyRecordsExpanded, setWeeklyRecordsExpanded] = useState(true)
   const [operationsWeekStart, setOperationsWeekStart] = useState(() => weekStartValue())
   const [notice, setNotice] = useState('')
@@ -5444,6 +5504,17 @@ export default function App() {
 
         {view === 'schedule' && <WeeklyOperationsPanel
           key={operationsWeekStart}
+          monthlyEvents={<MonthlyEvents month={monthlyEventMonth} events={appState.monthlyEvents ?? []}
+            onChangeMonth={setMonthlyEventMonth}
+            onSave={(event) => setAppState((current) => {
+              const events = current.monthlyEvents ?? []
+              return { ...current, monthlyEvents: events.some(({ id }) => id === event.id)
+                ? events.map((item) => item.id === event.id ? event : item)
+                : [...events, event] }
+            })}
+            onDelete={(id) => setAppState((current) => ({
+              ...current, monthlyEvents: (current.monthlyEvents ?? []).filter((event) => event.id !== id),
+            }))} />}
           expanded={weeklyRecordsExpanded}
           onToggle={() => setWeeklyRecordsExpanded((current) => !current)}
           weekStart={operationsWeekStart}

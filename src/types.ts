@@ -187,6 +187,13 @@ export type ScheduleBackup = {
   createdAt: string
 }
 
+export type MonthlyEvent = {
+  id: string
+  date: string
+  title: string
+  highlighted: boolean
+}
+
 export type AppState = {
   schemaVersion: 1
   students: Student[]
@@ -194,6 +201,7 @@ export type AppState = {
   attendanceRecords: AttendanceRecord[]
   attendanceSessions: AttendanceSession[]
   paymentRecords: PaymentRecord[]
+  monthlyEvents?: MonthlyEvent[]
   weeklyMemos: WeeklyMemo[]
   weeklyTodos: WeeklyTodo[]
   holidayClosures: HolidayClosure[]

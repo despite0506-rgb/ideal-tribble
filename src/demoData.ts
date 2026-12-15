@@ -62,6 +62,7 @@ export const DEMO_STATE: AppState = {
   attendanceRecords: [],
   attendanceSessions: [],
   paymentRecords: [],
+  monthlyEvents: [],
   weeklyMemos: [],
   weeklyTodos: [],
   holidayClosures: [],

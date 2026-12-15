@@ -32,6 +32,7 @@ const EMPTY_STATE: AppState = {
   attendanceRecords: [],
   attendanceSessions: [],
   paymentRecords: [],
+  monthlyEvents: [],
   weeklyMemos: [],
   weeklyTodos: [],
   holidayClosures: [],

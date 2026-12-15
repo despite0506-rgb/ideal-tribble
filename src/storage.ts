@@ -62,6 +62,7 @@ export const normalizeState = (state: AppState): AppState => ({
     familyPaymentId: typeof record.familyPaymentId === 'string' && record.familyPaymentId ? record.familyPaymentId : undefined,
     updatedAt: record.updatedAt,
   })) : [],
+  monthlyEvents: state.monthlyEvents ?? [],
   weeklyMemos: Array.isArray(state.weeklyMemos) ? state.weeklyMemos.map((memo) => ({
     ...memo,
     schoolProgress: memo.schoolProgress ?? '',
