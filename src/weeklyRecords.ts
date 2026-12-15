@@ -1,4 +1,4 @@
-import type { WeeklyMemo, WeeklyStudentNote, WeeklyTodo } from './types'
+import type { MonthlyEvent, WeeklyMemo, WeeklyStudentNote, WeeklyTodo } from './types'
 
 export type WeeklyNotes = {
   schoolProgress: string
@@ -42,4 +42,31 @@ export function applyWeeklyNotesEdits(latest: WeeklyNotes, base: WeeklyNotes, dr
     note: draft.note.trim() === base.note ? latest.note : draft.note.trim(),
     studentNotes: [...studentNotes.values()],
   }
+}
+
+export function readMonthlyEventImport(hash: string): MonthlyEvent[] {
+  if (!hash.startsWith('#event=') || hash.length > 12000) return []
+  const entries = new URLSearchParams(hash.slice(1)).getAll('event')
+  const events = new Map<string, MonthlyEvent>()
+  for (const entry of entries.slice(0, 30)) {
+    const match = /^(\d{4}-\d{2}-\d{2})\|(.+)$/.exec(entry)
+    if (!match) continue
+    const [, date, rawTitle] = match
+    const title = rawTitle!.trim()
+    const parsed = new Date(date! + 'T00:00:00Z')
+    if (!title || title.length > 120 || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) continue
+    const id = `import:${date}:${title}`
+    events.set(id, { id, date: date!, title, highlighted: false })
+  }
+  return [...events.values()].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+export function addImportedMonthlyEvents(existing: MonthlyEvent[], incoming: MonthlyEvent[]): MonthlyEvent[] {
+  const known = new Set(existing.map(({ date, title }) => `${date}|${title.trim()}`))
+  return [...existing, ...incoming.filter(({ date, title }) => {
+    const key = `${date}|${title}`
+    if (known.has(key)) return false
+    known.add(key)
+    return true
+  })]
 }
