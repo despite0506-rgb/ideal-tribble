@@ -59,6 +59,7 @@ import {
   DEFAULT_TUITION_AMOUNTS,
   LESSON_COLORS,
   STUDENT_COLORS,
+  SUNDAY_FIRST_WEEKDAYS,
   WEEKDAYS,
   createId,
   attendanceRecordId,
@@ -679,7 +680,7 @@ function LessonList({
         const closure = closures.find((item) => column.weekdays.some((weekday) => item.date === dateForWeekdayInCurrentWeek(weekday)))
         const dayLessons = lessons
           .filter((lesson) => column.weekdays.includes(lesson.weekday) && !holidayWeekdays.has(lesson.weekday))
-          .sort((a, b) => a.weekday - b.weekday || a.startMinute - b.startMinute)
+          .sort((a, b) => column.weekdays.indexOf(a.weekday) - column.weekdays.indexOf(b.weekday) || a.startMinute - b.startMinute)
         return (
           <section className="lesson-list-day" key={column.key}>
             <header>
@@ -1151,7 +1152,7 @@ function MonthlyEvents({ month, events, onChangeMonth, onSave, onDelete }: {
   const [editing, setEditing] = useState<MonthlyEvent | null>(null)
   const firstDate = new Date(`${month}-01T12:00:00`)
   const daysInMonth = new Date(firstDate.getFullYear(), firstDate.getMonth() + 1, 0).getDate()
-  const firstWeekday = (firstDate.getDay() + 6) % 7
+  const firstWeekday = firstDate.getDay()
   const weeks = Math.ceil((firstWeekday + daysInMonth) / 7)
   const today = dateToInputValue(new Date())
   const eventsByDate = new Map<string, MonthlyEvent[]>()
@@ -1184,11 +1185,11 @@ function MonthlyEvents({ month, events, onChangeMonth, onSave, onDelete }: {
       </div>
     </header>
     <table className="monthly-calendar" aria-label={`${koreanMonthLabel(month)} 주요 일정 달력`}>
-      <thead><tr>{WEEKDAYS.map(({ value, short, long }) => <th key={value} scope="col" aria-label={long}>{short}</th>)}</tr></thead>
+      <thead><tr>{SUNDAY_FIRST_WEEKDAYS.map(({ value, short, long }) => <th key={value} scope="col" aria-label={long}>{short}</th>)}</tr></thead>
       <tbody>{Array.from({ length: weeks }, (_, week) => (
         <tr key={week}>
-          {WEEKDAYS.map(({ value: weekday }) => {
-            const number = week * 7 + weekday - firstWeekday
+          {SUNDAY_FIRST_WEEKDAYS.map(({ value: weekday }, index) => {
+            const number = week * 7 + index + 1 - firstWeekday
             if (number < 1 || number > daysInMonth) return <td key={weekday} className="monthly-calendar-outside" />
             const date = dateForDay(number)
             const dayEvents = eventsByDate.get(date) ?? []
@@ -4354,7 +4355,7 @@ function StudentMiniTimetable({ lessons, students, teacherNames, conflictingIds,
   conflictingIds: ReadonlySet<string>
   onOpenLesson: (lessonId: string) => void
 }) {
-  const days = WEEKDAYS.filter(({ value }) => value <= 5 || lessons.some((lesson) => lesson.weekday === value))
+  const days = SUNDAY_FIRST_WEEKDAYS.filter(({ value }) => value <= 5 || lessons.some((lesson) => lesson.weekday === value))
   const start = Math.floor(Math.min(...lessons.map((lesson) => lesson.startMinute)) / 30) * 30
   const end = Math.ceil(Math.max(...lessons.map((lesson) => lesson.endMinute)) / 30) * 30
   const pixelsPerMinute = 1.2
@@ -4816,8 +4817,6 @@ export default function App() {
     const availableColumns = getScheduleColumns(scheduleSettings.weekendMode)
     if (!availableColumns.some((column) => column.weekdays.includes(selectedDay))) {
       setSelectedDay(availableColumns[0]?.weekdays[0] ?? 1)
-    } else if (scheduleSettings.weekendMode === 'combined' && selectedDay === 7) {
-      setSelectedDay(6)
     }
   }, [scheduleSettings, selectedDay])
 

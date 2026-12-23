@@ -231,6 +231,7 @@ export type ScheduleSettings = {
   sidebarWidth: number
   startMinute: number
   endMinute: number
+  weekStartsOn: 'sunday'
   weekendMode: WeekendMode
   transportEnabled: boolean
   showStudentAvatars: boolean

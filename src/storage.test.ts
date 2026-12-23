@@ -98,6 +98,13 @@ describe('저장 자료 호환성', () => {
 })
 
 describe('시간표 설정', () => {
+  it('기존 시간표에 일요일을 표시하고 이후 사용자가 고른 주말 설정을 보존한다', () => {
+    const { weekStartsOn: _weekStartsOn, ...legacySettings } = DEFAULT_SCHEDULE_SETTINGS
+    const migrated = parseScheduleSettings({ ...legacySettings, weekendMode: 'hidden' })
+    expect(migrated).toMatchObject({ weekStartsOn: 'sunday', weekendMode: 'separate' })
+    expect(parseScheduleSettings({ ...migrated, weekendMode: 'hidden' })?.weekendMode).toBe('hidden')
+  })
+
   it('기존 저장 자료에는 차량 기능을 기본으로 유지한다', () => {
     const { transportEnabled: _transportEnabled, ...legacySettings } = DEFAULT_SCHEDULE_SETTINGS
     expect(parseScheduleSettings(legacySettings)?.transportEnabled).toBe(true)

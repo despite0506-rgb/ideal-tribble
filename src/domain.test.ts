@@ -100,10 +100,10 @@ describe('시간 변환', () => {
 })
 
 describe('표시 요일 설정', () => {
-  it('주말을 숨기거나 한 칸으로 묶거나 분리한다', () => {
-    expect(getScheduleColumns('hidden')).toHaveLength(5)
-    expect(getScheduleColumns('combined').at(-1)?.weekdays).toEqual([6, 7])
-    expect(getScheduleColumns('separate')).toHaveLength(7)
+  it('일요일부터 표시하며 주말 숨김과 병합 설정도 적용한다', () => {
+    expect(getScheduleColumns('separate').map(({ short }) => short)).toEqual(['일', '월', '화', '수', '목', '금', '토'])
+    expect(getScheduleColumns('combined').map(({ weekdays }) => weekdays)).toEqual([[7, 6], [1], [2], [3], [4], [5]])
+    expect(getScheduleColumns('hidden').map(({ weekdays }) => weekdays)).toEqual([[1], [2], [3], [4], [5]])
   })
 })
 
@@ -197,6 +197,8 @@ describe('출석 날짜와 월별 집계', () => {
   it('현재 주에서 수업 요일에 맞는 날짜를 찾는다', () => {
     expect(dateForWeekdayInCurrentWeek(1, new Date(2026, 9, 16))).toBe('2026-10-12')
     expect(dateForWeekdayInCurrentWeek(5, new Date(2026, 9, 16))).toBe('2026-10-16')
+    expect(dateForWeekdayInCurrentWeek(7, new Date(2026, 9, 16))).toBe('2026-10-11')
+    expect(dateForWeekdayInCurrentWeek(1, new Date(2026, 9, 18))).toBe('2026-10-19')
   })
 
   it('한 달의 반복 수업 날짜를 계산한다', () => {

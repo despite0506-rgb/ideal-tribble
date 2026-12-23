@@ -33,6 +33,8 @@ export const WEEKDAYS: { value: Weekday; short: string; long: string }[] = [
   { value: 7, short: '일', long: '일요일' },
 ]
 
+export const SUNDAY_FIRST_WEEKDAYS = [...WEEKDAYS.slice(-1), ...WEEKDAYS.slice(0, -1)]
+
 export const STUDENT_COLORS = [
   '#2f6f68',
   '#5d6fb5',
@@ -173,25 +175,17 @@ export function groupLessonsBySeries(lessons: Lesson[]): GroupLessonSeries[] {
 }
 
 export function getScheduleColumns(weekendMode: WeekendMode): ScheduleColumn[] {
-  const weekdays = WEEKDAYS.slice(0, 5).map((day) => ({
+  const days = weekendMode === 'separate' ? SUNDAY_FIRST_WEEKDAYS : WEEKDAYS.slice(0, 5)
+  const columns = days.map((day) => ({
     key: String(day.value),
     short: day.short,
     long: day.long,
     weekdays: [day.value],
   }))
-  if (weekendMode === 'hidden') return weekdays
   if (weekendMode === 'combined') {
-    return [...weekdays, { key: 'weekend', short: '주말', long: '주말', weekdays: [6, 7] }]
+    return [{ key: 'weekend', short: '주말', long: '주말', weekdays: [7, 6] }, ...columns]
   }
-  return [
-    ...weekdays,
-    ...WEEKDAYS.slice(5).map((day) => ({
-      key: String(day.value),
-      short: day.short,
-      long: day.long,
-      weekdays: [day.value],
-    })),
-  ]
+  return columns
 }
 
 export function createId(prefix: string): string {
@@ -353,10 +347,9 @@ export function dateToInputValue(date: Date): string {
 }
 
 export function dateForWeekdayInCurrentWeek(weekday: Weekday, reference = new Date()): string {
-  const monday = new Date(reference.getFullYear(), reference.getMonth(), reference.getDate())
-  const referenceDay = reference.getDay() === 0 ? 7 : reference.getDay()
-  monday.setDate(monday.getDate() - referenceDay + 1 + weekday - 1)
-  return dateToInputValue(monday)
+  const date = new Date(reference.getFullYear(), reference.getMonth(), reference.getDate())
+  date.setDate(date.getDate() - reference.getDay() + weekday % 7)
+  return dateToInputValue(date)
 }
 
 export function attendanceRecordId(lessonId: string, date: string, studentId: string): string {
