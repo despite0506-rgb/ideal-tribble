@@ -45,6 +45,7 @@ import {
 } from 'lucide-react'
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -1286,7 +1287,30 @@ function WeeklyOperationsPanel({
 }) {
   const [draft, setDraft] = useState<{ base: WeeklyNotes; notes: WeeklyNotes } | null>(null)
   const [todoText, setTodoText] = useState('')
+  const todoInputRef = useRef<HTMLTextAreaElement>(null)
   const [holidayOpen, setHolidayOpen] = useState(false)
+  useLayoutEffect(() => {
+    const input = todoInputRef.current
+    if (!input || !expanded) return
+    const fitContent = () => {
+      input.style.height = 'auto'
+      input.style.height = `${input.scrollHeight + input.offsetHeight - input.clientHeight}px`
+    }
+    fitContent()
+
+    let width = input.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (width === input.clientWidth) return
+      width = input.clientWidth
+      fitContent()
+    })
+    observer.observe(input)
+    document.fonts.addEventListener('loadingdone', fitContent)
+    return () => {
+      observer.disconnect()
+      document.fonts.removeEventListener('loadingdone', fitContent)
+    }
+  }, [expanded, todoText])
   const savedNotes = { ...weeklyNotes(memo), studentNotes: [] }
   const notes = draft?.notes ?? savedNotes
   const editNotes = (notes: WeeklyNotes) => setDraft({ base: draft?.base ?? savedNotes, notes })
@@ -1334,10 +1358,10 @@ function WeeklyOperationsPanel({
             <form onSubmit={(event) => {
               event.preventDefault()
               if (!todoText.trim()) return
-              onAddTodo(weekStart, todoText.trim())
+              onAddTodo(weekStart, todoText)
               setTodoText('')
             }}>
-              <input aria-label="할 일" value={todoText} onChange={(event) => setTodoText(event.target.value)} placeholder="할 일 추가" required />
+              <textarea ref={todoInputRef} aria-label="할 일" value={todoText} onChange={(event) => setTodoText(event.target.value)} placeholder="할 일 추가" rows={1} required />
               <button className="button secondary" type="submit" disabled={!todoText.trim()}><Plus size={15} /> 추가</button>
             </form>
             {visibleTodos.length === 0 ? <p>등록된 할 일이 없습니다.</p> : <ul>{visibleTodos.map((todo) => {
