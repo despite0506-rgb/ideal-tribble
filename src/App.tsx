@@ -1349,7 +1349,9 @@ function WeeklyOperationsPanel({
                     ? <small>{koreanDateLabel(todo.completedWeek)} 주에 완료</small>
                     : todo.weekStart < weekStart && <small>이월</small>}</span>
                 </label>
-                {todo.weekStart === weekStart && !todo.completedWeek && <button type="button" aria-label={`${todo.text} 삭제`} onClick={() => onDeleteTodo(todo.id)}><Trash2 size={14} /></button>}
+                <button type="button" aria-label={`${todo.text} 삭제`} title="할 일 삭제" onClick={() => onDeleteTodo(todo.id)}>
+                  <Trash2 size={14} aria-hidden="true" />
+                </button>
               </li>
             })}</ul>}
             {(notes.schoolProgress || savedNotes.schoolProgress || notes.note || savedNotes.note) && (
@@ -5223,7 +5225,7 @@ export default function App() {
   const deleteWeeklyTodo = (id: string) => {
     setAppState((current) => ({
       ...current,
-      weeklyTodos: current.weeklyTodos.filter((todo) => todo.id !== id || todo.completedWeek),
+      weeklyTodos: current.weeklyTodos.filter((todo) => todo.id !== id),
     }))
   }
 
