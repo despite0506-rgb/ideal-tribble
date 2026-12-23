@@ -1231,7 +1231,7 @@ function MonthlyEvents({ month, events, onChangeMonth, onSave, onDelete }: {
     {selectedEvents.length > 0 && <ul aria-label={`${koreanDateLabel(dateForDay(day))} 일정`}>{selectedEvents.map((event) => <li key={event.id} className={event.highlighted ? 'is-highlighted' : undefined}>
       <time dateTime={event.date}>{koreanDateLabel(event.date)}</time>
       <span>{event.title}</span>
-      <div className="weekly-student-note-actions">
+      <div className="monthly-event-actions">
         <button type="button" aria-label={`${event.title} 강조`} aria-pressed={event.highlighted}
           onClick={() => onSave({ ...event, highlighted: !event.highlighted })}>{event.highlighted ? '★' : '☆'}</button>
         <button type="button" aria-label={`${event.title} 수정`} onClick={() => {
@@ -1275,25 +1275,15 @@ function WeeklyOperationsPanel({
   onDeleteHoliday: (id: string) => void
 }) {
   const [draft, setDraft] = useState<{ base: WeeklyNotes; notes: WeeklyNotes } | null>(null)
-  const [selectedNoteStudentId, setSelectedNoteStudentId] = useState('')
-  const studentNoteInput = useRef<HTMLTextAreaElement>(null)
   const [todoText, setTodoText] = useState('')
   const [holidayOpen, setHolidayOpen] = useState(false)
-  const savedNotes = weeklyNotes(memo)
+  const savedNotes = { ...weeklyNotes(memo), studentNotes: [] }
   const notes = draft?.notes ?? savedNotes
   const editNotes = (notes: WeeklyNotes) => setDraft({ base: draft?.base ?? savedNotes, notes })
-  const importedNotes = fillFromPreviousWeek(notes, weeklyNotes(previousMemo))
+  const importedNotes = fillFromPreviousWeek(notes, { ...weeklyNotes(previousMemo), studentNotes: [] })
   const hasChanges = Boolean(draft && JSON.stringify(notes) !== JSON.stringify(draft.base))
   const canImport = JSON.stringify(notes) !== JSON.stringify(importedNotes)
-  const studentNote = notes.studentNotes.find(({ studentId }) => studentId === selectedNoteStudentId)?.note ?? ''
   const visibleTodos = todosForWeek(todos, weekStart)
-  const updateStudentNote = (note: string) => {
-    const entry = { studentId: selectedNoteStudentId, note }
-    const studentNotes = studentNote
-      ? notes.studentNotes.map((item) => item.studentId === selectedNoteStudentId ? entry : item).filter((item) => item.note)
-      : [...notes.studentNotes, entry]
-    editNotes({ ...notes, studentNotes })
-  }
   const isCurrentWeek = weekStart === currentWeekStart
   const isPreviousWeek = weekStart === shiftDateValue(currentWeekStart, -7)
   const weekLabel = isCurrentWeek ? '이번 주' : isPreviousWeek ? '지난 주' : '선택한 주'
@@ -1329,42 +1319,6 @@ function WeeklyOperationsPanel({
       <div id="weekly-record-content" hidden={!expanded}>
         <div className="weekly-operations-grid">
           {monthlyEvents}
-          <div className="weekly-note-editor">
-            <h3><UsersRound size={16} /> 학생별 특이사항</h3>
-            <select aria-label="특이사항을 기록할 학생" value={selectedNoteStudentId} onChange={(event) => setSelectedNoteStudentId(event.target.value)}>
-              <option value="">학생 선택</option>
-              {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
-              {notes.studentNotes.filter(({ studentId }) => !studentById(students, studentId)).map(({ studentId }) => <option key={studentId} value={studentId}>삭제된 학생</option>)}
-            </select>
-            {selectedNoteStudentId && <textarea ref={studentNoteInput} aria-label="학생 특이사항" value={studentNote} onChange={(event) => updateStudentNote(event.target.value)} placeholder="상담, 과제, 차량 변동 등을 기록하세요." rows={2} />}
-            {notes.studentNotes.length > 0 && <ul className="weekly-student-notes">{notes.studentNotes.map(({ studentId, note }) => {
-              const name = studentById(students, studentId)?.name ?? '삭제된 학생'
-              return (
-                <li key={studentId}>
-                  <div><strong>{name}</strong><span>{note}</span></div>
-                  <div className="weekly-student-note-actions">
-                    <button type="button" aria-label={`${name} 특이사항 수정`} onClick={() => {
-                      setSelectedNoteStudentId(studentId)
-                      requestAnimationFrame(() => studentNoteInput.current?.focus())
-                    }}>수정</button>
-                    <button type="button" aria-label={`${name} 특이사항 삭제`} onClick={() => {
-                      editNotes({ ...notes, studentNotes: notes.studentNotes.filter((item) => item.studentId !== studentId) })
-                      if (selectedNoteStudentId === studentId) setSelectedNoteStudentId('')
-                    }}>삭제</button>
-                  </div>
-                </li>
-              )
-            })}</ul>}
-            {(notes.schoolProgress || savedNotes.schoolProgress) && <details className="weekly-legacy-note">
-              <summary>기존 학교 진도</summary>
-            <div className="weekly-growing-note" data-note={notes.schoolProgress}>
-              <textarea aria-label="학교 진도" value={notes.schoolProgress} onChange={(event) => editNotes({ ...notes, schoolProgress: event.target.value })} placeholder="학교나 학년별 단원, 시험 범위를 기록하세요." rows={2} />
-            </div>
-            </details>}
-            {(notes.note || savedNotes.note) && <label className="weekly-legacy-note">기존 주간 메모
-              <textarea value={notes.note} onChange={(event) => editNotes({ ...notes, note: event.target.value })} rows={2} />
-            </label>}
-          </div>
           <div className="weekly-todos">
             <h3><Check size={16} /> Todo <small>{visibleTodos.filter((todo) => todo.completedWeek !== weekStart).length}개 미완료</small></h3>
             <form onSubmit={(event) => {
@@ -1388,6 +1342,19 @@ function WeeklyOperationsPanel({
                 {todo.weekStart === weekStart && !todo.completedWeek && <button type="button" aria-label={`${todo.text} 삭제`} onClick={() => onDeleteTodo(todo.id)}><Trash2 size={14} /></button>}
               </li>
             })}</ul>}
+            {(notes.schoolProgress || savedNotes.schoolProgress || notes.note || savedNotes.note) && (
+              <div className="weekly-legacy-notes">
+                {(notes.schoolProgress || savedNotes.schoolProgress) && <details className="weekly-legacy-note">
+                  <summary>기존 학교 진도</summary>
+                  <div className="weekly-growing-note" data-note={notes.schoolProgress}>
+                    <textarea aria-label="학교 진도" value={notes.schoolProgress} onChange={(event) => editNotes({ ...notes, schoolProgress: event.target.value })} placeholder="학교나 학년별 단원, 시험 범위를 기록하세요." rows={2} />
+                  </div>
+                </details>}
+                {(notes.note || savedNotes.note) && <label className="weekly-legacy-note">기존 주간 메모
+                  <textarea value={notes.note} onChange={(event) => editNotes({ ...notes, note: event.target.value })} rows={2} />
+                </label>}
+              </div>
+            )}
           </div>
         </div>
         <details className="weekly-attendance">
