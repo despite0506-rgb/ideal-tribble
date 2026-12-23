@@ -99,6 +99,8 @@ import {
 import { loadScheduleSettings, loadState, resetState, saveScheduleSettings, saveState } from './storage'
 import type { AppState, AttendanceRecord, AttendanceSession, AttendanceStatus, DraftStudent, FeedbackEntry, HolidayClosure, LearningRecord, LearningRecordType, Lesson, LessonDraft, MakeupRecord, MonthlyEvent, PaymentMethod, PaymentRecord, PaymentStatus, ScheduleBackup, ScheduleDraft, ScheduleSettings, Student, StudentSubject, TeacherId, Transport, Weekday, WeeklyMemo, WeeklyTodo, WeekendMode } from './types'
 import { appendAutomaticBackup, lessonsFromBackup, moveStudentToTeacher } from './scheduleManagement'
+import { findGroupClassWindows } from './labAvailability'
+import type { StudentAvailability, WeeklyTimeSlot } from './types'
 import { useCloudSync, type CloudPhase } from './useCloudSync'
 import { applyWeeklyNotesEdits, fillFromPreviousWeek, todosForWeek, weeklyNotes, type WeeklyNotes } from './weeklyRecords'
 
@@ -146,6 +148,9 @@ type LessonTimeValue = {
   start: string
   end: string
 }
+
+type GroupLessonSuggestion = WeeklyTimeSlot & { studentIds: string[] }
+type LabDraftPatch = Partial<ScheduleDraft> | ((draft: ScheduleDraft) => Partial<ScheduleDraft>)
 
 const PIXELS_PER_MINUTE = 1.6
 const LAB_TIMELINE_MINIMUM_HEIGHT_MINUTES = 9 * 60
@@ -2389,6 +2394,7 @@ function LessonModal({
   presetStudentId,
   presetWeekday,
   presetKind,
+  suggestion,
   teacherId,
   teacherNames,
   transportEnabled,
@@ -2403,6 +2409,7 @@ function LessonModal({
   presetStudentId?: string
   presetWeekday?: Weekday
   presetKind?: Lesson['kind']
+  suggestion?: GroupLessonSuggestion
   teacherId: TeacherId
   teacherNames?: ScheduleSettings['teacherNames']
   transportEnabled: boolean
@@ -2416,15 +2423,15 @@ function LessonModal({
   const sourceDays = lesson ? existingLessons : templateLesson ? [templateLesson] : []
   const separateDays = lesson ? getSeparateLessonWeekdays(lesson, lessons).filter((item) => !existingByDay.has(item.weekday)) : []
   const initialParticipantIds = sourceLesson?.participants.map((participant) => participant.studentId)
-    ?? (presetStudentId ? [presetStudentId] : [])
+    ?? suggestion?.studentIds ?? (presetStudentId ? [presetStudentId] : [])
   const initialRides = Object.fromEntries(
     (sourceLesson?.participants ?? []).map((participant) => [participant.studentId, participant.transport]),
   ) as Record<string, Transport>
-  const initialWeekday = sourceLesson?.weekday ?? presetWeekday ?? getTodayWeekday()
-  const initialStart = minutesToTime(sourceLesson?.startMinute ?? 15 * 60)
-  const initialEnd = minutesToTime(sourceLesson?.endMinute ?? 15 * 60 + 50)
+  const initialWeekday = sourceLesson?.weekday ?? suggestion?.weekday ?? presetWeekday ?? getTodayWeekday()
+  const initialStart = minutesToTime(sourceLesson?.startMinute ?? suggestion?.startMinute ?? 15 * 60)
+  const initialEnd = minutesToTime(sourceLesson?.endMinute ?? suggestion?.endMinute ?? 15 * 60 + 50)
   const [selectedTeacherId, setSelectedTeacherId] = useState(teacherId)
-  const [kind, setKind] = useState<Lesson['kind']>(sourceLesson?.kind ?? presetKind ?? 'individual')
+  const [kind, setKind] = useState<Lesson['kind']>(sourceLesson?.kind ?? (suggestion ? 'group' : presetKind ?? 'individual'))
   const [selectedWeekdays, setSelectedWeekdays] = useState<Weekday[]>(() => sourceDays.length ? sourceDays.map((item) => item.weekday) : [initialWeekday])
   const start = initialStart
   const end = initialEnd
@@ -3993,21 +4000,153 @@ function PublishDraftModal({ draft, students, conflicts, activeTeacherId, teache
   </ModalFrame>
 }
 
+function LabAvailabilityModal({ draft, students, settings, onSave, onDelete, onChoose, onClose }: {
+  draft: ScheduleDraft
+  students: Student[]
+  settings: ScheduleSettings
+  onSave: (entry: StudentAvailability) => void
+  onDelete: (id: string) => void
+  onChoose: (suggestion: GroupLessonSuggestion) => void
+  onClose: () => void
+}) {
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [editingStudentId, setEditingStudentId] = useState('')
+  const [editingEntryId, setEditingEntryId] = useState<string>()
+  const [entryMode, setEntryMode] = useState<StudentAvailability['mode']>('busy')
+  const [entryWeekday, setEntryWeekday] = useState<Weekday>(getTodayWeekday)
+  const [entryStart, setEntryStart] = useState('15:00')
+  const [entryEnd, setEntryEnd] = useState('16:00')
+  const [duration, setDuration] = useState('60')
+  const [searchStart, setSearchStart] = useState(() => minutesToTime(settings.labDisplayRange[0]))
+  const [searchEnd, setSearchEnd] = useState(() => minutesToTime(Math.min(settings.labDisplayRange[1], 23 * 60 + 50)))
+  const [weekdays, setWeekdays] = useState<Weekday[]>(() => getScheduleColumns(settings.weekendMode).flatMap((column) => column.weekdays))
+  const [showResults, setShowResults] = useState(false)
+
+  const selectedStudents = students.filter(({ id }) => selectedIds.includes(id))
+  const studentId = selectedStudents.find(({ id }) => id === editingStudentId)?.id ?? selectedStudents[0]?.id
+  const availability = draft.studentAvailability ?? []
+  const studentEntries = availability.filter((entry) => entry.studentId === studentId)
+    .sort((a, b) => a.weekday - b.weekday || a.startMinute - b.startMinute)
+  const entryStartMinute = timeToMinutes(entryStart)
+  const entryEndMinute = timeToMinutes(entryEnd)
+  const searchStartMinute = timeToMinutes(searchStart)
+  const searchEndMinute = timeToMinutes(searchEnd)
+  const durationMinutes = Number(duration)
+  const canSearch = selectedStudents.length >= 2 && weekdays.length > 0 && searchStartMinute < searchEndMinute
+    && durationMinutes >= 10 && durationMinutes <= 1430 && durationMinutes % 10 === 0
+  const windows = showResults && canSearch ? findGroupClassWindows({
+    studentIds: selectedStudents.map(({ id }) => id), availability, lessons: draft.lessons, weekdays,
+    startMinute: searchStartMinute, endMinute: searchEndMinute, duration: durationMinutes,
+  }) : []
+
+  return <ModalFrame title="가능 시간 추천" eyebrow="시간표 실험실" onClose={onClose} wide>
+    <div className="modal-body lab-availability-body">
+      <LessonStudentPicker students={students} selectedIds={selectedIds} multiple onChange={(ids) => {
+        setSelectedIds(ids)
+        if (studentId && !ids.includes(studentId)) setEditingEntryId(undefined)
+      }} />
+      {studentId && <section className="lab-availability-section">
+        <h3>학생별 일정</h3>
+        <label className="field">
+          <span>일정을 입력할 학생</span>
+          <select value={studentId} onChange={(event) => {
+            setEditingStudentId(event.target.value)
+            setEditingEntryId(undefined)
+          }}>
+            {selectedStudents.map((student) => <option key={student.id} value={student.id}>{student.name} · {getStudentGradeGroup(student)}</option>)}
+          </select>
+        </label>
+        <p>가능 시간을 입력한 학생은 그 시간 안에서 찾습니다. 모든 학생의 불가 시간과 시안에 잡힌 수업은 제외합니다.</p>
+        <form onSubmit={(event) => {
+          event.preventDefault()
+          if (!(entryStartMinute < entryEndMinute)) return
+          const previous = studentEntries.find(({ id }) => id === editingEntryId)
+          onSave({ id: previous?.id ?? createId('student-availability'), studentId, mode: entryMode,
+            weekday: entryWeekday, startMinute: entryStartMinute, endMinute: entryEndMinute })
+          setEditingEntryId(undefined)
+        }}>
+          <label className="field"><span>구분</span><select value={entryMode} onChange={(event) => setEntryMode(event.target.value === 'available' ? 'available' : 'busy')}>
+            <option value="busy">불가 시간</option><option value="available">가능 시간</option>
+          </select></label>
+          <label className="field"><span>요일</span><select value={entryWeekday} onChange={(event) => setEntryWeekday(Number(event.target.value) as Weekday)}>
+            {WEEKDAYS.map(({ value, long }) => <option key={value} value={value}>{long}</option>)}
+          </select></label>
+          <label className="field"><span>시작</span><input type="time" value={entryStart} onChange={(event) => setEntryStart(event.target.value)} required /></label>
+          <label className="field"><span>종료</span><input type="time" value={entryEnd} onChange={(event) => setEntryEnd(event.target.value)} required /></label>
+          <button type="submit" className="button secondary" disabled={!(entryStartMinute < entryEndMinute)}>{editingEntryId ? '변경 저장' : '일정 추가'}</button>
+          {editingEntryId && <button type="button" className="button secondary" onClick={() => setEditingEntryId(undefined)}>취소</button>}
+        </form>
+        {studentEntries.length > 0 && <ul className="lab-availability-list">
+          {studentEntries.map((entry) => <li key={entry.id}>
+            <span><strong>{entry.mode === 'available' ? '가능' : '불가'}</strong> {WEEKDAYS.find(({ value }) => value === entry.weekday)?.long} {minutesToTime(entry.startMinute)}–{minutesToTime(entry.endMinute)}</span>
+            <div>
+              <button type="button" className="button secondary" onClick={() => {
+                setEditingEntryId(entry.id)
+                setEntryMode(entry.mode)
+                setEntryWeekday(entry.weekday)
+                setEntryStart(minutesToTime(entry.startMinute))
+                setEntryEnd(minutesToTime(entry.endMinute))
+              }}>수정</button>
+              <button type="button" className="button secondary" onClick={() => {
+                onDelete(entry.id)
+                if (editingEntryId === entry.id) setEditingEntryId(undefined)
+              }}>삭제</button>
+            </div>
+          </li>)}
+        </ul>}
+      </section>}
+      <section className="lab-availability-section">
+        <h3>검색 조건</h3>
+        <div className="lab-availability-controls">
+          <label className="field"><span>수업 길이 (10분 단위)</span><input type="number" min={10} max={1430} step={10} value={duration} onChange={(event) => setDuration(event.target.value)} /></label>
+          <label className="field"><span>검색 시작</span><input type="time" value={searchStart} onChange={(event) => setSearchStart(event.target.value)} /></label>
+          <label className="field"><span>검색 종료</span><input type="time" value={searchEnd} onChange={(event) => setSearchEnd(event.target.value)} /></label>
+        </div>
+        <div className="weekday-options lab-availability-days" role="group" aria-label="검색할 요일">
+          {WEEKDAYS.map(({ value, short }) => {
+            const selected = weekdays.includes(value)
+            return <button key={value} type="button" className={selected ? 'selected' : ''} aria-pressed={selected}
+              onClick={() => setWeekdays((current) => selected ? current.filter((weekday) => weekday !== value) : [...current, value])}>{short}</button>
+          })}
+        </div>
+        <button type="button" className="button primary lab-availability-search" disabled={!canSearch} onClick={() => setShowResults(true)}><Search size={15} /> 공통 시간 찾기</button>
+      </section>
+      {showResults && canSearch && <section className="lab-availability-section" aria-label="추천 시간대">
+        <h3 aria-live="polite">{windows.length ? `추천 시간대 ${windows.length}개` : '겹치지 않는 시간대가 없습니다'}</h3>
+        {windows.length > 0 && <ul className="lab-availability-list">
+          {windows.map((window) => (
+            <li key={`${window.weekday}-${window.startMinute}`}>
+              <span>
+                <strong>{WEEKDAYS.find(({ value }) => value === window.weekday)?.long} {minutesToTime(window.startMinute)}–{minutesToTime(window.startMinute + durationMinutes)}</strong>
+                {window.endMinute > window.startMinute + durationMinutes && <small>공통 가능 {minutesToTime(window.startMinute)}–{minutesToTime(window.endMinute)}</small>}
+              </span>
+              <button type="button" className="button secondary" onClick={() => onChoose({
+                ...window, endMinute: window.startMinute + durationMinutes, studentIds: selectedStudents.map(({ id }) => id),
+              })}>수업에 적용</button>
+            </li>
+          ))}
+        </ul>}
+      </section>}
+    </div>
+  </ModalFrame>
+}
+
 function ScheduleLabPage({ drafts, liveLessons, students, settings, teacherNames, activeTeacherId, backupLabel, onChangeDisplayRange, onCreate, onSaveDraft, onDeleteDraft, onPublish, onRestore }: {
   drafts: ScheduleDraft[]; liveLessons: Lesson[]; students: Student[]; settings: ScheduleSettings; teacherNames: ScheduleSettings['teacherNames']; activeTeacherId: TeacherId; backupLabel?: string
   onChangeDisplayRange: (range: ScheduleSettings['labDisplayRange']) => void
   onCreate: (name: string, source: 'all' | 'empty' | TeacherId) => ScheduleDraft
-  onSaveDraft: (draft: ScheduleDraft) => void; onDeleteDraft: (draft: ScheduleDraft) => void
+  onSaveDraft: (id: string, patch: LabDraftPatch) => void; onDeleteDraft: (draft: ScheduleDraft) => void
   onPublish: (draft: ScheduleDraft, mode: DraftPublishMode, teacherId: TeacherId, lessonIds: string[]) => boolean; onRestore: () => void
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(() => drafts[0]?.id ?? null)
   const [createOpen, setCreateOpen] = useState(false)
   const [deleteDraftId, setDeleteDraftId] = useState<string | null>(null)
   const [virtualOpen, setVirtualOpen] = useState(false)
+  const [availabilityOpen, setAvailabilityOpen] = useState(false)
   const [publishOpen, setPublishOpen] = useState(false)
   const [compareId, setCompareId] = useState<string>('live')
   const [teacherFilter, setTeacherFilter] = useState<TeacherId | 'all'>('all')
-  const [lessonEditor, setLessonEditor] = useState<{ lessonId?: string; weekday?: Weekday } | null>(null)
+  const [lessonEditor, setLessonEditor] = useState<{ lessonId?: string; weekday?: Weekday; suggestion?: GroupLessonSuggestion } | null>(null)
   const undoRef = useRef<Lesson[][]>([])
   const [canUndo, setCanUndo] = useState(false)
   const draft = drafts.find((item) => item.id === selectedId) ?? drafts[0]
@@ -4033,7 +4172,7 @@ function ScheduleLabPage({ drafts, liveLessons, students, settings, teacherNames
   const added = [...draftMap.keys()].filter((id) => !compareMap.has(id))
   const removed = [...compareMap.keys()].filter((id) => !draftMap.has(id))
   const changed = [...draftMap.keys()].filter((id) => compareMap.has(id) && JSON.stringify(draftMap.get(id)) !== JSON.stringify(compareMap.get(id)))
-  const updateDraft = (patch: Partial<ScheduleDraft>) => { if (draft) onSaveDraft({ ...draft, ...patch, updatedAt: new Date().toISOString() }) }
+  const updateDraft = (patch: LabDraftPatch) => { if (draft) onSaveDraft(draft.id, patch) }
   const pushUndo = () => { if (!draft) return; undoRef.current = [...undoRef.current.slice(-19), structuredClone(draft.lessons)]; setCanUndo(true) }
   const undo = () => { const lessons = undoRef.current.pop(); if (!draft || !lessons) return; updateDraft({ lessons }); setCanUndo(undoRef.current.length > 0) }
   useEffect(() => {
@@ -4061,6 +4200,7 @@ function ScheduleLabPage({ drafts, liveLessons, students, settings, teacherNames
         <div className="lab-toolbar-actions">
           {canUndo && <button type="button" onClick={undo} title="Ctrl/⌘+Z"><RotateCcw size={14} /> 되돌리기</button>}
           <button type="button" onClick={() => setVirtualOpen(true)}><UserPlus size={14} /> 가상 학생</button>
+          <button type="button" onClick={() => setAvailabilityOpen(true)}><Search size={14} /> 가능 시간 추천</button>
           <button type="button" onClick={() => setLessonEditor({ weekday: getTodayWeekday() })}><Plus size={14} /> 수업 추가</button>
           <button type="button" className="danger" aria-label="시안 삭제" title="시안 삭제" onClick={() => setDeleteDraftId(draft.id)}><Trash2 size={14} /></button>
         </div>
@@ -4111,8 +4251,20 @@ function ScheduleLabPage({ drafts, liveLessons, students, settings, teacherNames
       />
     )}
     {virtualOpen && <VirtualStudentModal onClose={() => setVirtualOpen(false)} onSave={(student) => { updateDraft({ virtualStudents: [...draft.virtualStudents, student] }); setVirtualOpen(false) }} />}
+    {availabilityOpen && <LabAvailabilityModal key={draft.id} draft={draft} students={allStudents} settings={settings}
+      onSave={(entry) => updateDraft((current) => {
+        const entries = current.studentAvailability ?? []
+        return { studentAvailability: entries.some(({ id }) => id === entry.id)
+          ? entries.map((item) => item.id === entry.id ? entry : item) : [...entries, entry] }
+      })}
+      onDelete={(id) => updateDraft((current) => ({ studentAvailability: (current.studentAvailability ?? []).filter((entry) => entry.id !== id) }))}
+      onChoose={(suggestion) => {
+        setAvailabilityOpen(false)
+        setLessonEditor({ suggestion })
+      }}
+      onClose={() => setAvailabilityOpen(false)} />}
     {publishOpen && <PublishDraftModal draft={draft} students={students} conflicts={conflicts} activeTeacherId={activeTeacherId} teacherNames={teacherNames} onClose={() => setPublishOpen(false)} onPublish={(mode, teacherId, ids) => { if (onPublish(draft, mode, teacherId, ids)) setPublishOpen(false) }} />}
-    {lessonEditor && <LessonModal key={lessonEditor.lessonId ?? `lab-new-${lessonEditor.weekday}`} lesson={editLesson} students={allStudents} lessons={draft.lessons} presetWeekday={lessonEditor.weekday} teacherId={teacherFilter === 'all' ? activeTeacherId : teacherFilter} transportEnabled={settings.transportEnabled} onClose={() => setLessonEditor(null)} onSave={(saved, keepOpen, removedIds = []) => { pushUndo(); updateDraft({ lessons: applyLessonEdits(draft.lessons, saved, removedIds) }); if (!keepOpen) setLessonEditor(null) }} onDelete={(lessonId, keepOpen) => { pushUndo(); updateDraft({ lessons: draft.lessons.filter((lesson) => lesson.id !== lessonId) }); if (!keepOpen) setLessonEditor(null) }} />}
+    {lessonEditor && <LessonModal key={lessonEditor.lessonId ?? `lab-new-${lessonEditor.weekday}`} lesson={editLesson} students={allStudents} lessons={draft.lessons} presetWeekday={lessonEditor.weekday} suggestion={lessonEditor.suggestion} teacherId={teacherFilter === 'all' ? activeTeacherId : teacherFilter} teacherNames={lessonEditor.suggestion && teacherFilter === 'all' ? teacherNames : undefined} transportEnabled={settings.transportEnabled} onClose={() => setLessonEditor(null)} onSave={(saved, keepOpen, removedIds = []) => { pushUndo(); updateDraft({ lessons: applyLessonEdits(draft.lessons, saved, removedIds) }); if (!keepOpen) setLessonEditor(null) }} onDelete={(lessonId, keepOpen) => { pushUndo(); updateDraft({ lessons: draft.lessons.filter((lesson) => lesson.id !== lessonId) }); if (!keepOpen) setLessonEditor(null) }} />}
   </section>
 }
 
@@ -4907,16 +5059,19 @@ export default function App() {
   const createLabDraft = (name: string, source: 'all' | 'empty' | TeacherId): ScheduleDraft => {
     const now = new Date().toISOString()
     const sourceLessons = source === 'empty' ? [] : source === 'all' ? appState.lessons : appState.lessons.filter((lesson) => lesson.teacherId === source)
-    const draft: ScheduleDraft = { id: createId('schedule-draft'), name, visibility: 'shared', lessons: structuredClone(sourceLessons), virtualStudents: [], virtualMappings: {}, createdAt: now, updatedAt: now }
+    const draft: ScheduleDraft = { id: createId('schedule-draft'), name, visibility: 'shared', lessons: structuredClone(sourceLessons), virtualStudents: [], virtualMappings: {}, studentAvailability: [], createdAt: now, updatedAt: now }
     setAppState((current) => ({ ...current, labDrafts: [...current.labDrafts, draft] }))
     setNotice(`${name} 시안을 만들었습니다.`)
     return draft
   }
 
-  const saveLabDraft = (draft: ScheduleDraft) => {
+  const saveLabDraft = (id: string, patch: LabDraftPatch) => {
+    const updatedAt = new Date().toISOString()
     setAppState((current) => ({
       ...current,
-      labDrafts: current.labDrafts.map((item) => item.id === draft.id ? draft : item),
+      labDrafts: current.labDrafts.map((item) => item.id === id
+        ? { ...item, ...(typeof patch === 'function' ? patch(item) : patch), updatedAt }
+        : item),
     }))
   }
 

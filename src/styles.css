@@ -4400,6 +4400,25 @@ button.selected-student-chip {
   background: var(--brand);
 }
 .lab-workspace-toolbar .lab-publish-button:hover { color: #fff; background: var(--brand); filter: brightness(.92); }
+
+.lab-availability-body { gap: 14px; }
+.lab-availability-section { display: grid; gap: 8px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--border); }
+.lab-availability-section h3 { margin: 0; font-size: 14px; }
+.lab-availability-section p { margin: 0; color: var(--text-muted); font-size: 11px; line-height: 1.5; }
+.lab-availability-section form,
+.lab-availability-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; }
+.lab-availability-section form .field,
+.lab-availability-controls .field { flex: 1 1 105px; min-width: 0; }
+.lab-availability-section .field input,
+.lab-availability-section .field select { width: 100%; min-width: 0; min-height: 34px; padding: 4px 7px; }
+.lab-availability-section .button { min-height: 34px; padding: 0 9px; font-size: 11px; }
+.lab-availability-days { gap: 4px; }
+.lab-availability-days button { min-height: 33px; }
+.lab-availability-search { justify-self: start; }
+.lab-availability-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.lab-availability-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 8px; padding: 5px 8px; border-radius: 6px; background: var(--surface-subtle); font-size: 12px; }
+.lab-availability-list li > div { display: flex; gap: 4px; }
+.lab-availability-list li small { display: block; margin-top: 3px; color: var(--text-muted); font-size: 11px; }
 .lab-empty-page h2 { margin-bottom: 16px; }
 
 .lab-teacher-tabs {

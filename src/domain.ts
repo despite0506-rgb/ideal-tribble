@@ -794,6 +794,18 @@ export function validateState(value: unknown): value is AppState {
         draftStudentIds.add(student.id)
       }
       if (Object.values(draft.virtualMappings).some((studentId) => typeof studentId !== 'string')) return false
+      if (draft.studentAvailability !== undefined) {
+        if (!Array.isArray(draft.studentAvailability)) return false
+        const availabilityIds = new Set<string>()
+        for (const entry of draft.studentAvailability) {
+          if (!entry || typeof entry.id !== 'string' || availabilityIds.has(entry.id) || typeof entry.studentId !== 'string') return false
+          if (entry.mode !== 'available' && entry.mode !== 'busy') return false
+          if (!Number.isInteger(entry.weekday) || entry.weekday < 1 || entry.weekday > 7) return false
+          if (!Number.isInteger(entry.startMinute) || !Number.isInteger(entry.endMinute)
+            || entry.startMinute < 0 || entry.startMinute >= entry.endMinute || entry.endMinute > 1440) return false
+          availabilityIds.add(entry.id)
+        }
+      }
       const draftLessonIds = new Set<string>()
       for (const lesson of draft.lessons) {
         if (!isScheduleSnapshotLesson(lesson) || draftLessonIds.has(lesson.id)) return false

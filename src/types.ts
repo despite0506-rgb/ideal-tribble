@@ -168,6 +168,18 @@ export type DraftStudent = {
   color: string
 }
 
+export type WeeklyTimeSlot = {
+  weekday: Weekday
+  startMinute: number
+  endMinute: number
+}
+
+export type StudentAvailability = WeeklyTimeSlot & {
+  id: string
+  studentId: string
+  mode: 'available' | 'busy'
+}
+
 export type ScheduleDraft = {
   id: string
   name: string
@@ -175,6 +187,7 @@ export type ScheduleDraft = {
   lessons: Lesson[]
   virtualStudents: DraftStudent[]
   virtualMappings: Record<string, string>
+  studentAvailability?: StudentAvailability[]
   createdAt: string
   updatedAt: string
 }

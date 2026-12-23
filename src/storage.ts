@@ -71,7 +71,9 @@ export const normalizeState = (state: AppState): AppState => ({
   weeklyTodos: Array.isArray(state.weeklyTodos) ? state.weeklyTodos : [],
   holidayClosures: Array.isArray(state.holidayClosures) ? state.holidayClosures : [],
   makeupRecords: Array.isArray(state.makeupRecords) ? state.makeupRecords : [],
-  labDrafts: Array.isArray(state.labDrafts) ? state.labDrafts : [],
+  labDrafts: Array.isArray(state.labDrafts) ? state.labDrafts.map((draft) => ({
+    ...draft, studentAvailability: draft.studentAvailability ?? [],
+  })) : [],
   scheduleBackups: Array.isArray(state.scheduleBackups) ? state.scheduleBackups : [],
 })
 
@@ -81,7 +83,7 @@ export function loadLocalLabDrafts(): ScheduleDraft[] {
     if (!Array.isArray(parsed)) return []
     return parsed.flatMap((item) => {
       if (!item || typeof item !== 'object' || item.visibility !== 'local') return []
-      const draft: ScheduleDraft = { ...item, virtualMappings: item.virtualMappings ?? {} }
+      const draft: ScheduleDraft = { ...item, virtualMappings: item.virtualMappings ?? {}, studentAvailability: item.studentAvailability ?? [] }
       return validateState({ schemaVersion: 1, students: [], lessons: [], labDrafts: [draft] }) ? [draft] : []
     })
   } catch {
