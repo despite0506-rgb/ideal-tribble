@@ -457,9 +457,15 @@ function Timeline({
     dragging.current = null
     setDropPreview(null)
   }
-  const columns = getScheduleColumns(settings.weekendMode)
   const start = settings.startMinute
   const end = settings.endMinute
+  const columns = getScheduleColumns(settings.weekendMode).map((column) => {
+    const isWeekend = column.weekdays.some((weekday) => weekday >= 6)
+    const hasLessons = isWeekend && lessons.some((lesson) => (
+      column.weekdays.includes(lesson.weekday) && lesson.endMinute > start && lesson.startMinute < end
+    ))
+    return { ...column, isWeekend, width: isWeekend ? (hasLessons ? 76 : 48) : 138 }
+  })
   const basePixelsPerMinute = settings.density === 'compact' ? Math.max(.7, PIXELS_PER_MINUTE * .72) : PIXELS_PER_MINUTE
   const visibleMinutes = end - start
   const layoutMinutes = minimumHeightMinutes > 0
@@ -485,9 +491,12 @@ function Timeline({
     return { weekday, startMinute, endMinute: startMinute + duration }
   }
   const today = getTodayWeekday()
+  const timeAxisWidth = 66
+  const dayWidths = columns.map(({ width, isWeekend }) => isWeekend ? `${width}px` : `minmax(${width}px, 1fr)`)
   const gridStyle = {
-    '--day-count': columns.length,
-    '--timeline-min-width': `${66 + columns.length * 138}px`,
+    '--timeline-time-axis-width': `${timeAxisWidth}px`,
+    '--timeline-day-columns': dayWidths.join(' '),
+    '--timeline-min-width': `${columns.reduce((total, { width }) => total + width, timeAxisWidth)}px`,
   } as CSSProperties
 
   return (
@@ -498,7 +507,7 @@ function Timeline({
           const closure = closures.find((item) => column.weekdays.some((weekday) => item.date === dateForWeekdayInCurrentWeek(weekday)))
           return (
           <button
-            className={`day-heading${column.weekdays.includes(today) ? ' is-today' : ''}${closure ? ' is-holiday' : ''}`}
+            className={`day-heading${column.isWeekend ? ' is-weekend' : ''}${column.weekdays.includes(today) ? ' is-today' : ''}${closure ? ' is-holiday' : ''}`}
             key={column.key}
             type="button"
             onClick={() => onAddAt(column.weekdays[0] ?? 1)}
@@ -532,7 +541,7 @@ function Timeline({
             )))
             return (
               <div
-                className={`day-column${column.weekdays.includes(today) ? ' is-today' : ''}${holidayWeekdays.size ? ' is-holiday' : ''}`}
+                className={`day-column${column.isWeekend ? ' is-weekend' : ''}${column.weekdays.includes(today) ? ' is-today' : ''}${holidayWeekdays.size ? ' is-holiday' : ''}`}
                 key={column.key}
                 onDragOver={(event) => {
                   const next = getDropTime(event, column.weekdays)
