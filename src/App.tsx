@@ -1142,30 +1142,76 @@ function MonthlyEvents({ month, events, onChangeMonth, onSave, onDelete }: {
   onDelete: (id: string) => void
 }) {
   const [day, setDay] = useState('')
-  const [year, monthNumber] = month.split('-').map(Number)
-  const daysInMonth = new Date(year!, monthNumber!, 0).getDate()
   const [title, setTitle] = useState('')
   const [editing, setEditing] = useState<MonthlyEvent | null>(null)
-  const visible = events.filter((event) => event.date.startsWith(month + '-'))
-    .sort((a, b) => a.date.localeCompare(b.date))
-  const clear = () => {
-    setDay('')
+  const firstDate = new Date(`${month}-01T12:00:00`)
+  const daysInMonth = new Date(firstDate.getFullYear(), firstDate.getMonth() + 1, 0).getDate()
+  const firstWeekday = (firstDate.getDay() + 6) % 7
+  const weeks = Math.ceil((firstWeekday + daysInMonth) / 7)
+  const today = dateToInputValue(new Date())
+  const eventsByDate = new Map<string, MonthlyEvent[]>()
+  for (const event of events) {
+    if (!event.date.startsWith(`${month}-`)) continue
+    const dayEvents = eventsByDate.get(event.date) ?? []
+    dayEvents.push(event)
+    eventsByDate.set(event.date, dayEvents)
+  }
+  const dateForDay = (number: number | string) => `${month}-${String(number).padStart(2, '0')}`
+  const selectedEvents = day ? eventsByDate.get(dateForDay(day)) ?? [] : []
+  const clearEdit = () => {
     setTitle('')
     setEditing(null)
   }
+  const changeMonth = (nextMonth: string) => {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(nextMonth) || nextMonth === month) return
+    onChangeMonth(nextMonth)
+    setDay('')
+    clearEdit()
+  }
 
   return <div className="weekly-monthly-events">
-    <h3><CalendarDays size={16} /> 이달의 주요 일정
-      <input type="month" aria-label="일정 월 선택" value={month} onChange={(event) => {
-        if (event.target.value) { onChangeMonth(event.target.value); clear() }
-      }} />
-    </h3>
+    <header className="monthly-calendar-header">
+      <h3><CalendarDays size={16} aria-hidden="true" /> 이달의 주요 일정</h3>
+      <div className="monthly-calendar-nav">
+        <button type="button" aria-label="이전 달" onClick={() => changeMonth(shiftMonthValue(month, -1))}><ChevronLeft size={15} /></button>
+        <input type="month" aria-label="일정 월 선택" value={month} onChange={(event) => changeMonth(event.target.value)} />
+        <button type="button" aria-label="다음 달" onClick={() => changeMonth(shiftMonthValue(month, 1))}><ChevronRight size={15} /></button>
+      </div>
+    </header>
+    <table className="monthly-calendar" aria-label={`${koreanMonthLabel(month)} 주요 일정 달력`}>
+      <thead><tr>{WEEKDAYS.map(({ value, short, long }) => <th key={value} scope="col" aria-label={long}>{short}</th>)}</tr></thead>
+      <tbody>{Array.from({ length: weeks }, (_, week) => (
+        <tr key={week}>
+          {WEEKDAYS.map(({ value: weekday }) => {
+            const number = week * 7 + weekday - firstWeekday
+            if (number < 1 || number > daysInMonth) return <td key={weekday} className="monthly-calendar-outside" />
+            const date = dateForDay(number)
+            const dayEvents = eventsByDate.get(date) ?? []
+            return <td key={weekday}>
+              <button type="button" className="monthly-calendar-day" aria-pressed={day === String(number)}
+                aria-current={date === today ? 'date' : undefined}
+                aria-label={`${koreanDateLabel(date)}${dayEvents.length ? `, 일정 ${dayEvents.length}개` : ''}`}
+                title={dayEvents.map(({ title }) => title).join('\n') || undefined}
+                onClick={() => setDay(String(number))}>
+                <time dateTime={date}>{number}</time>
+                {dayEvents.slice(0, 2).map((event) => (
+                  <span key={event.id} className={`monthly-calendar-event${event.highlighted ? ' is-highlighted' : ''}`}>
+                    {event.highlighted ? '★ ' : ''}{event.title}
+                  </span>
+                ))}
+                {dayEvents.length > 2 && <small>+{dayEvents.length - 2}</small>}
+              </button>
+            </td>
+          })}
+        </tr>
+      ))}</tbody>
+    </table>
     <form onSubmit={(event) => {
       event.preventDefault()
       if (!day || Number(day) > daysInMonth || !title.trim()) return
-      const date = `${month}-${day.padStart(2, '0')}`
+      const date = dateForDay(day)
       onSave({ id: editing?.id ?? createId('monthly-event'), date, title: title.trim(), highlighted: events.find(({ id }) => id === editing?.id)?.highlighted ?? false })
-      clear()
+      clearEdit()
     }}>
       <select aria-label="일정 날짜" value={day} onChange={(event) => setDay(event.target.value)} required>
         <option value="">며칠</option>
@@ -1175,9 +1221,9 @@ function MonthlyEvents({ month, events, onChangeMonth, onSave, onDelete }: {
       </select>
       <input aria-label="일정 내용" placeholder="방학, 개학, 시험, 단원평가 등" value={title} onChange={(event) => setTitle(event.target.value)} required />
       <button className="button secondary" type="submit" disabled={!day || !title.trim()}>{editing ? '저장' : '추가'}</button>
-      {editing && <button className="button secondary" type="button" onClick={clear}>취소</button>}
+      {editing && <button className="button secondary" type="button" onClick={clearEdit}>취소</button>}
     </form>
-    {visible.length > 0 && <ul>{visible.map((event) => <li key={event.id} className={event.highlighted ? 'is-highlighted' : undefined}>
+    {selectedEvents.length > 0 && <ul aria-label={`${koreanDateLabel(dateForDay(day))} 일정`}>{selectedEvents.map((event) => <li key={event.id} className={event.highlighted ? 'is-highlighted' : undefined}>
       <time dateTime={event.date}>{koreanDateLabel(event.date)}</time>
       <span>{event.title}</span>
       <div className="weekly-student-note-actions">
@@ -1191,7 +1237,7 @@ function MonthlyEvents({ month, events, onChangeMonth, onSave, onDelete }: {
         <button type="button" aria-label={`${event.title} 삭제`} onClick={() => {
           if (!window.confirm('이 일정을 삭제할까요?')) return
           onDelete(event.id)
-          if (editing?.id === event.id) clear()
+          if (editing?.id === event.id) clearEdit()
         }}>삭제</button>
       </div>
     </li>)}</ul>}
